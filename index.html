@@ -90,13 +90,13 @@
 }
 </style>
 <style>
-:root{color-scheme:dark;--bg:light-dark(#f4f1ec,#17181a);--panel:light-dark(#ffffff,#202225);--ink:light-dark(#1c1b19,#ecebe7);--mute:light-dark(#6b6862,#a19e98);--line:light-dark(#e3dfd8,#34363a);--red:#d70a53;--redsoft:light-dark(#fde7ef,#3a1624);--ok:light-dark(#18794e,#4cc38a);--oksoft:light-dark(#e3f5ea,#173326);--term:#1d1f21;--tink:#e6e6e3}
+:root{color-scheme:dark;--bg:light-dark(#f4f1ec,#17181a);--panel:light-dark(#ffffff,#202225);--ink:light-dark(#1c1b19,#ecebe7);--mute:light-dark(#6b6862,#a19e98);--line:light-dark(#e3dfd8,#34363a);--red:#d70a53;--redtx:light-dark(#d70a53,#ff6b96);--redsoft:light-dark(#fde7ef,#3a1624);--ok:light-dark(#18794e,#4cc38a);--oksoft:light-dark(#e3f5ea,#173326);--term:#1d1f21;--tink:#e6e6e3}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button:focus-visible,input:focus-visible,summary:focus-visible,pre:focus-visible,.pane:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 code,kbd{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:light-dark(#f0ece5,#2b2d31);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 #app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:env(safe-area-inset-top,0px)}
 header{display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -127,7 +127,7 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-h
 #side{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--panel);border-left:1px solid var(--line);min-height:0}
 nav{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
 nav button{flex:1;border:0;background:none;padding:12px 14px;font-weight:600;font-size:15px;color:var(--mute);border-bottom:3px solid transparent;min-height:48px;white-space:nowrap}
-nav button[aria-selected=true]{color:var(--red);border-bottom-color:var(--red)}
+nav button[aria-selected=true]{color:var(--redtx);border-bottom-color:var(--red)}
 nav button.only-m{display:none}
 .pane{overflow-y:auto;padding:16px 18px 40px;-webkit-overflow-scrolling:touch}
 .pane[hidden]{display:none}
@@ -145,7 +145,7 @@ details.part>summary::-webkit-details-marker{display:none}
 .q .st{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:2px}
 .q.done .st{background:var(--ok);border-color:var(--ok);color:#fff}
 .q .tx{font-size:15.5px}
-.lv{font-size:12px;color:var(--red);letter-spacing:1px;margin-right:6px}
+.lv{font-size:12px;color:var(--redtx);letter-spacing:1px;margin-right:6px}
 .acts{grid-column:2;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .acts button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;font-size:14px;min-height:36px}
 .acts button.pri{background:var(--red);color:#fff;border-color:var(--red)}
@@ -159,25 +159,25 @@ details.part>summary::-webkit-details-marker{display:none}
 .legend{font-size:13px;color:var(--mute);margin:0 0 6px}
 .ctab{width:100%;border-collapse:collapse;font-size:14.5px;margin:4px 0 18px}
 .ctab td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top}
-.ctab td:first-child{font-family:'JetBrains Mono',monospace;font-size:13.5px;color:var(--red);width:46%;overflow-wrap:anywhere}
+.ctab td:first-child{font-family:'JetBrains Mono',monospace;font-size:13.5px;color:var(--redtx);width:46%;overflow-wrap:anywhere}
 h2{font-size:18px;margin:18px 0 6px;line-height:1.2}
 pre.ex{font:12.5px/1.45 'JetBrains Mono',monospace;background:var(--term);color:var(--tink);padding:12px;border-radius:8px;overflow-x:auto;white-space:pre}
 .toc{display:flex;flex-direction:column;gap:2px;margin:4px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14.5px}
 .toc a{color:var(--ink);text-decoration:none;padding:5px 0}
-.toc a:hover{color:var(--red)}
+.toc a:hover{color:var(--redtx)}
 details.ch{border-top:1px solid var(--line)}
 details.ch>summary{cursor:pointer;font-weight:700;font-size:16.5px;padding:13px 2px;list-style:none;display:flex;gap:10px;align-items:baseline}
 details.ch>summary::-webkit-details-marker{display:none}
-details.ch>summary::before{content:'›';color:var(--red);font-size:20px;line-height:1;transition:transform .15s;display:inline-block;width:12px}
+details.ch>summary::before{content:'›';color:var(--redtx);font-size:20px;line-height:1;transition:transform .15s;display:inline-block;width:12px}
 details.ch[open]>summary::before{transform:rotate(90deg)}
 .chb{font-size:15px;line-height:1.55;padding:0 2px 18px}
 .chb p{margin:8px 0}
 .chb ul,.chb ol{margin:6px 0;padding-left:22px}
 .chb li{margin:3px 0}
-.chb h3{font-size:15.5px;margin:20px 0 6px;color:var(--red)}
+.chb h3{font-size:15.5px;margin:20px 0 6px;color:var(--redtx)}
 .chb code{font:13.5px 'JetBrains Mono',monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
 .ctab td:first-child code{border:0;background:none;padding:0;color:inherit}
-button.try{font:13.5px 'JetBrains Mono',monospace;color:var(--red);background:var(--bg);border:1px dashed var(--red);border-radius:4px;padding:0 5px;cursor:pointer;text-align:left;overflow-wrap:anywhere;line-height:1.5}
+button.try{font:13.5px 'JetBrains Mono',monospace;color:var(--redtx);background:var(--bg);border:1px dashed var(--red);border-radius:4px;padding:0 5px;cursor:pointer;text-align:left;overflow-wrap:anywhere;line-height:1.5}
 button.try:hover{background:var(--red);color:#fff}
 .legend button.try{cursor:default}
 .chb pre.ex{margin:8px 0}
@@ -186,7 +186,7 @@ pre.ex .cm{color:#8a9199}
 .box{border-radius:10px;padding:10px 12px 10px 14px;margin:12px 0;border-left:4px solid;font-size:14.5px}
 .box::before{display:block;font-weight:700;font-size:12px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:3px}
 .box.ret{background:rgba(46,125,50,.09);border-color:#2e7d32}.box.ret::before{content:'À retenir';color:#2e7d32}
-.box.warn{background:rgba(215,10,83,.07);border-color:var(--red)}.box.warn::before{content:'Attention, piège';color:var(--red)}
+.box.warn{background:rgba(215,10,83,.07);border-color:var(--red)}.box.warn::before{content:'Attention, piège';color:var(--redtx)}
 .box.ana{background:rgba(25,118,210,.08);border-color:#1976d2}.box.ana::before{content:'Pour comprendre';color:#1976d2}
 .box.lab{background:rgba(245,158,11,.10);border-color:#e09100}.box.lab::before{content:'À essayer dans le terminal';color:#b37400}
 .tip{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -232,7 +232,7 @@ pre.ex .cm{color:#8a9199}
       </nav>
       <div class="pane" id="p-q"></div>
       <div class="pane" id="p-c" hidden></div>
-      <div class="pane" id="p-t" hidden></div>
+      <div class="pane" id="p-t" tabindex="0" hidden></div>
     </aside>
   </main>
 </div>
@@ -2465,7 +2465,7 @@ const COURS = [
   ['mkdir [-p] rep', 'créer (avec les parents)'], ['rmdir rep', 'supprimer un répertoire vide'], ['touch fic', 'créer vide / mettre à jour la date'],
   ['cp [-i] [-r] src… dest', 'copier'], ['mv [-i] src… dest', 'déplacer ou renommer'], ['rm [-i] [-r] [-f]', 'supprimer (définitif !)'], ['file · stat', 'type, informations complètes'],
   ['chemin absolu', 'commence par / : /home/stagiaire/labo'], ['chemin relatif', 'part du répertoire courant : ../docs'] ] },
-{ t: 'Lire ls -l', html: '<pre class="ex">-rw-r--r-- 2 stagiaire stagiaire 235 18 déc. 17:18 contacts.txt\n│└┬┘└┬┘└┬┘ │ └──┬────┘ └──┬────┘ └┬┘ └─────┬────┘ └────┬─────┘\n│ u  g  o  liens propriét.  groupe  taille   modifié       nom\ntype : - fichier, d répertoire, l lien, c périphérique</pre><p>r = lecture (4), w = écriture (2), x = exécution (1). <code>chmod 750 f</code> donne rwxr-x---. <code>chmod u+x f</code>, <code>chmod go-w f</code>. ◆</p>' },
+{ t: 'Lire ls -l', html: '<pre class="ex" tabindex="0">-rw-r--r-- 2 stagiaire stagiaire 235 18 déc. 17:18 contacts.txt\n│└┬┘└┬┘└┬┘ │ └──┬────┘ └──┬────┘ └┬┘ └─────┬────┘ └────┬─────┘\n│ u  g  o  liens propriét.  groupe  taille   modifié       nom\ntype : - fichier, d répertoire, l lien, c périphérique</pre><p>r = lecture (4), w = écriture (2), x = exécution (1). <code>chmod 750 f</code> donne rwxr-x---. <code>chmod u+x f</code>, <code>chmod go-w f</code>. ◆</p>' },
 { t: 'Métacaractères', rows: [
   ['*', 'zéro ou plusieurs caractères (pas le . initial)'], ['?', 'exactement un caractère'], ['[abc] [a-z] [0-9]', 'un caractère de la liste'], ['[!a] [^a]', 'un caractère hors liste'],
   ['[[:upper:]] [[:digit:]]…', 'classes : upper lower digit alpha alnum space punct'], ['{a,b,c}', 'génère plusieurs mots : f{1,2} → f1 f2'], ['shopt -s extglob', 'active !(m) +(m) *(m) ?(m) @(m1|m2)'],
@@ -3650,7 +3650,7 @@ inp.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (['c', 'd', 'z', 'l', 'u', 'a', 'e'].includes(k)) { e.preventDefault(); ctrl(k); return; }
   }
-  if (e.key === 'Tab') { e.preventDefault(); tab(); return; }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); tab(); return; }
   if (e.key === 'ArrowUp') { e.preventDefault(); hist(-1); return; }
   if (e.key === 'ArrowDown') { e.preventDefault(); hist(1); return; }
 });
@@ -3752,7 +3752,7 @@ $('cur').addEventListener('click', () => { const q = ALLQ.find(x => x.id === cur
 
 /* cours : chapitres dépliables + sommaire + commandes cliquables */
 const fmtC = h => h
-  .replace(/<pre>([\s\S]*?)<\/pre>/g, (m, b) => '<pre class="ex">' + b.replace(/^\n/, '').split('\n').map(l => {
+  .replace(/<pre>([\s\S]*?)<\/pre>/g, (m, b) => '<pre class="ex" tabindex="0">' + b.replace(/^\n/, '').split('\n').map(l => {
     let x = l.replace(/^\$ /, '<span class="pp">$</span> ');
     return x.replace(/(^|\s)(#\s.*)$/, '$1<span class="cm">$2</span>');
   }).join('\n') + '</pre>')
