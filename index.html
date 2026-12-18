@@ -109,9 +109,12 @@ header .sub{font-size:13px;opacity:.85}
 #reset.warn{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
 main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-height:0}
 /* terminal */
+#inp.secret{color:transparent;text-shadow:none}
+#vim{display:none;white-space:pre;overflow:hidden;line-height:1.45}#term.vimon #vim{display:block}#term.vimon #out,#term.vimon #inline{position:absolute;left:-9999px;top:0;height:1px;overflow:hidden}#term.vimon{overflow:hidden}
+#vim .cur{background:#e6e6e3;color:#1d1f21}#vim .nt{color:#5f87ff}#vim .nu{color:#b5a043}#vim .er{background:#c0392b;color:#fff}#vim .md{font-weight:700}#vim .hl{background:#b58900;color:#1d1f21}#vim .mo{color:#4cc38a}
 #termwrap{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--term);min-height:0;color-scheme:dark}
 #cur{display:none}
-#term{overflow-y:auto;padding:12px 14px 20px;font:15px/1.45 'JetBrains Mono',ui-monospace,monospace;color:var(--tink);white-space:pre-wrap;word-break:break-word;cursor:text;-webkit-overflow-scrolling:touch}
+#term{grid-row:2;overflow-y:auto;padding:12px 14px 20px;font:15px/1.45 'JetBrains Mono',ui-monospace,monospace;color:var(--tink);white-space:pre-wrap;word-break:break-word;cursor:text;-webkit-overflow-scrolling:touch}
 #term .ln{min-height:1.45em}
 #inline{display:flex;align-items:baseline}
 #inp{flex:1;background:transparent;border:0;outline:0;color:var(--tink);font:inherit;padding:0;margin:0;caret-color:#8ae234;min-width:40px}
@@ -119,7 +122,7 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-h
 .b{font-weight:700}.inv{background:#e6e6e3;color:#1d1f21}
 .c30{color:#555}.c31{color:#ef2929}.c32{color:#8ae234}.c33{color:#fce94f}.c34{color:#729fcf}.c35{color:#ad7fa8}.c36{color:#34e2e2}.c37{color:#eee}
 .k40{background:#000}.k42{background:#4e9a06;color:#111}
-#keys{display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:#2a2c2f;border-top:1px solid #3a3c40;scrollbar-width:none}
+#keys{grid-row:3;display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:#2a2c2f;border-top:1px solid #3a3c40;scrollbar-width:none}
 #keys::-webkit-scrollbar{display:none}
 #keys button{flex:none;min-width:44px;height:40px;padding:0 10px;border-radius:7px;border:0;background:#43464b;color:#f0f0ee;font:600 15px 'JetBrains Mono',monospace}
 #keys button.w{background:#5b5e64}
@@ -246,7 +249,7 @@ pre.ex .cm{color:#8a9199}
 
 const USER = 'stagiaire', HOST = 'srv-debian', HOME = '/home/stagiaire';
 const GROUPS = [['stagiaire', 1000], ['cdrom', 24], ['users', 100]];
-const UIDS = { root: 0, stagiaire: 1000, paul: 1001 };
+const UIDS = { root: 0, stagiaire: 1000, paul: 1001, messagebus: 100, 'systemd-timesync': 997, sshd: 101 };
 const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -370,7 +373,7 @@ function node(t, o) {
 function fsize(n) {
   if (n.t === 'd') return 4096;
   if (n.t === 'l') return n.tgt.length;
-  if (n.t === 'c') return 0;
+  if (n.t === 'c' || n.t === 'b') return 0;
   if (n.comp) { const raw = payloadRaw(n.pl); return Math.max(n.comp === 'gz' ? 30 : 40, Math.round(raw * (n.comp === 'gz' ? 0.34 : 0.31)) + (n.comp === 'gz' ? 25 : 38)); }
   if (n.tar) return tarSize(n.tar);
   if (n.sz !== undefined) return n.sz;
@@ -380,7 +383,7 @@ function payloadRaw(pl) { return pl.tar ? pl.tar.reduce((s, e) => s + 60 + (e.d 
 function tarSize(list) { let s = 1024; for (const e of list) s += 512 + Math.ceil((e.d ? bytes(e.d) : 0) / 512) * 512; return Math.ceil(s / 10240) * 10240; }
 function modeStr(n) {
   const m = n.mode, r = (b, ch) => (m & b ? ch : '-');
-  let s = { d: 'd', l: 'l', c: 'c' }[n.t] || '-';
+  let s = { d: 'd', l: 'l', c: 'c', b: 'b' }[n.t] || '-';
   s += r(256, 'r') + r(128, 'w') + (m & 0o4000 ? (m & 64 ? 's' : 'S') : r(64, 'x'));
   s += r(32, 'r') + r(16, 'w') + (m & 0o2000 ? (m & 8 ? 's' : 'S') : r(8, 'x'));
   s += r(4, 'r') + r(2, 'w') + (m & 0o1000 ? (m & 1 ? 't' : 'T') : r(1, 'x'));
@@ -449,8 +452,60 @@ function buildFs(t0) {
   const vrac = node('d', Object.assign({ mt: t0 - 3600e3 + 3000 }, U)); labo.kids.vrac = vrac;
   'rapport1.txt rapport2.txt rapport10.txt rapportA.txt photo.jpg photo.png image01.png image02.png image10.png notes.odt notes.doc notes.txt script.sh Script.sh data_2025.csv data_2026.csv .cache'.split(' ')
     .forEach((f, i) => { vrac.kids[f] = node('f', Object.assign({ mt: t0 - 3600e3 + 3000 + i }, U)); });
-  addMount(root, t0); addTraps(root, t0);
+  addMount(root, t0); addTraps(root, t0); addAteliers(root, t0);
   return root;
+}
+// Fichiers et périphériques qu'on trouve sur le serveur Debian 13 des ateliers (Edition, dpkg.log.1, /dev/sda, rc3.d…)
+const PASSWD13 = 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nsync:x:4:65534:sync:/bin:/bin/sync\ngames:x:5:60:games:/usr/games:/usr/sbin/nologin\nman:x:6:12:man:/var/cache/man:/usr/sbin/nologin\nlp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin\nmail:x:8:8:mail:/var/mail:/usr/sbin/nologin\nnews:x:9:9:news:/var/spool/news:/usr/sbin/nologin\nuucp:x:10:10:uucp:/var/spool/uucp:/usr/sbin/nologin\nproxy:x:13:13:proxy:/bin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nbackup:x:34:34:backup:/var/backups:/usr/sbin/nologin\nlist:x:38:38:Mailing List Manager:/var/list:/usr/sbin/nologin\nirc:x:39:39:ircd:/run/ircd:/usr/sbin/nologin\n_apt:x:42:65534::/nonexistent:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\nsystemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin\nsystemd-timesync:x:997:997:systemd Time Synchronization:/:/usr/sbin/nologin\nmessagebus:x:100:107::/nonexistent:/usr/sbin/nologin\nsshd:x:101:65534::/run/sshd:/usr/sbin/nologin\nstagiaire:x:1000:1000:Stagiaire TSSR,,,:/home/stagiaire:/bin/bash\npaul:x:1001:1001:Paul Martin,,,:/home/paul:/bin/bash\n';
+const EDITION = 'Liste des stagiaires et des formateurs\n\nDupont Jean 145789\nMartin Sophie 236541\nDupont Pierre 312457\nCouteau Jean 458712\nFrederic Thouin 124666\nBen Raf 563214\nLefebvre Anne 278541\n\nDupont Jean 395478\nGarcia Luis 614785\nFabre Claire 187452\ndupont Marc 725896\nMoreau Julie 341258\nFontaine Jean 912345\nDupont Paul 289654\nPetit Jean 478521\n\nFin de la liste\n';
+function dpkgLog() {
+  const pk = [['libc6', '2.41-11', '2.41-12'], ['libc-bin', '2.41-11', '2.41-12'], ['openssh-server', '1:10.0p1-7', '1:10.0p1-7+deb13u1'], ['openssh-client', '1:10.0p1-7', '1:10.0p1-7+deb13u1'], ['linux-image-amd64', '6.12.43-1', '6.12.48-1'], ['tzdata', '2025b-4', '2025b-4+deb13u1'], ['vim-tiny', '2:9.1.1230-2', '2:9.1.1230-2+deb13u1'], ['sudo', '1.9.16p2-3', '1.9.16p2-3+deb13u1'], ['curl', '8.14.1-2', '8.14.1-2+deb13u1'], ['systemd', '257.8-1~deb13u1', '257.9-1~deb13u1']];
+  let s = '', mi = 2;
+  for (const [i, [n, a, b]] of pk.entries()) {
+    const d = `2026-11-${String(10 + Math.floor(i / 3)).padStart(2, '0')}`, t = h => `${d} 09:${String(mi++ % 60).padStart(2, '0')}:${String((i * 7) % 60).padStart(2, '0')}`;
+    s += `${t()} startup archives unpack\n${t()} upgrade ${n}:amd64 ${a} ${b}\n${t()} status half-configured ${n}:amd64 ${a}\n${t()} status unpacked ${n}:amd64 ${a}\n${t()} status half-installed ${n}:amd64 ${a}\n${t()} status unpacked ${n}:amd64 ${b}\n${t()} startup packages configure\n${t()} configure ${n}:amd64 ${b} <aucune>\n${t()} status unpacked ${n}:amd64 ${b}\n${t()} status half-configured ${n}:amd64 ${b}\n${t()} status installed ${n}:amd64 ${b}\n`;
+  }
+  return s.replace(/<aucune>/g, '<none>');
+}
+function addAteliers(root, t0) {
+  if (root.ateliers) return; root.ateliers = 1;
+  const old = t0 - 300 * 864e5;
+  const get = (...ps) => { let n = root; for (const x of ps) { if (!n || n.t !== 'd') return null; n = n.kids[x]; } return n || null; };
+  const dir = (...ps) => { let n = root; for (const x of ps) { if (!n.kids[x]) n.kids[x] = node('d', { uid: 'root', gid: 'root', mt: old }); n = n.kids[x]; } return n; };
+  const put = (d, name, o) => { const { t, ...rest } = o; if (!d.kids[name]) d.kids[name] = node(t || 'f', Object.assign({ uid: 'root', gid: 'root', mt: old }, rest)); return d.kids[name]; };
+  // /usr/bin : toutes les commandes simulées existent comme binaires (w, groups, printenv…)
+  const bin = dir('usr', 'bin');
+  for (const b of Object.keys(CMDS)) if (!BUILTIN[b] && !bin.kids[b]) put(bin, b, { d: '\x7fELF binaire', mode: 0o755, sz: 30000 + (b.length * 7919) % 120000, elf: 1 });
+  // /dev : disques et terminaux
+  const dev = dir('dev');
+  const blk = (n, maj, grp) => put(dev, n, { t: 'b', mode: 0o660, gid: grp || 'disk', maj });
+  blk('sda', '8, 0'); blk('sda1', '8, 1'); blk('sda2', '8, 2'); blk('sda5', '8, 5'); blk('sdb', '8, 16'); blk('sdb1', '8, 17'); blk('sr0', '11, 0', 'cdrom');
+  const chr = (n, maj, mode, grp) => put(dev, n, { t: 'c', mode, gid: grp || 'root', maj });
+  chr('tty', '5, 0', 0o666, 'tty'); chr('tty1', '4, 1', 0o620, 'tty'); chr('console', '5, 1', 0o600); chr('random', '1, 8', 0o666); chr('urandom', '1, 9', 0o666); chr('full', '1, 7', 0o666); chr('ptmx', '5, 2', 0o666, 'tty');
+  // /etc : fichiers courants d'un Debian 13
+  const etc = dir('etc');
+  const pw = get('etc', 'passwd'); if (pw && pw.t === 'f' && pw.d.split('\n').length <= 9 && /^root:x:0:0/.test(pw.d)) pw.d = PASSWD13;
+  const conf = { 'ca-certificates.conf': '# Liste des certificats activés\nmozilla/ISRG_Root_X1.crt\n', 'debconf.conf': '# Configuration de debconf\nConfig: configdb\nTemplates: templatedb\n', 'gai.conf': '# Configuration de getaddrinfo(3)\n#precedence ::ffff:0:0/96  100\n', 'logrotate.conf': '# voir « man logrotate »\nweekly\nrotate 4\ncreate\ninclude /etc/logrotate.d\n', 'pam.conf': '# /etc/pam.conf\n', 'rsyslog.conf': '# /etc/rsyslog.conf\nmodule(load="imuxsock")\nauth,authpriv.*\t\t\t/var/log/auth.log\n*.*;auth,authpriv.none\t\t-/var/log/syslog\ndaemon.*\t\t\t-/var/log/daemon.log\nkern.*\t\t\t\t-/var/log/kern.log\nmail.*\t\t\t\t-/var/log/mail.log\nuser.*\t\t\t\t-/var/log/user.log\nmail.warn\t\t\t-/var/log/mail.warn\n', 'sudo.conf': '# /etc/sudo.conf\n', 'xattr.conf': '# /etc/xattr.conf\n', 'e2scrub.conf': '# e2scrub configuration\n', 'kernel-img.conf': 'do_symlinks = yes\n', 'libaudit.conf': '# libaudit.conf\n', 'fuse.conf': '#user_allow_other\n', 'discover-modprobe.conf': 'types="all"\n', 'reportbug.conf': '# reportbug.conf\nreportbug_version "13.2.0"\n', 'login.defs': '# /etc/login.defs\nMAIL_DIR        /var/mail\nPASS_MAX_DAYS   99999\nUMASK           022\n', 'issue.net': 'Debian GNU/Linux 13\n', 'networks': 'default\t\t0.0.0.0\nloopback\t127.0.0.0\nlink-local\t169.254.0.0\n', 'protocols': 'ip\t0\tIP\nicmp\t1\tICMP\ntcp\t6\tTCP\nudp\t17\tUDP\n', 'machine-id': '4c3a1e5f0b2d4e6f8a9b0c1d2e3f4a5b\n', 'bindresvport.blacklist': '# Ports à ne pas utiliser\n631\n', 'bash_completion': '. /usr/share/bash-completion/bash_completion\n', 'mailcap': '# mailcap\n', 'mime.types': '# MIME types\ntext/plain\t\t\t\t\ttxt\n', 'sudoers': '# /etc/sudoers\nroot\tALL=(ALL:ALL) ALL\n%sudo\tALL=(ALL:ALL) ALL\n', 'gshadow': 'root:*::\n', 'subuid': 'stagiaire:100000:65536\npaul:165536:65536\n', 'subgid': 'stagiaire:100000:65536\npaul:165536:65536\n' };
+  for (const [k, v] of Object.entries(conf)) put(etc, k, { d: v, mode: ['sudoers', 'gshadow'].includes(k) ? (k === 'sudoers' ? 0o440 : 0o640) : 0o644, gid: k === 'gshadow' ? 'shadow' : 'root' });
+  for (const d of ['alternatives', 'apparmor.d', 'cron.daily', 'cron.hourly', 'cron.monthly', 'cron.weekly', 'cron.yearly', 'dbus-1', 'dhcp', 'dpkg', 'init.d', 'ld.so.conf.d', 'logrotate.d', 'pam.d', 'profile.d', 'security', 'sudoers.d', 'systemd', 'udev', 'rc0.d', 'rc1.d', 'rc2.d', 'rc3.d', 'rc4.d', 'rc5.d', 'rc6.d', 'rcS.d']) dir('etc', d);
+  const initd = dir('etc', 'init.d');
+  for (const sv of ['cron', 'kmod', 'procps', 'rsyslog', 'ssh', 'sudo']) put(initd, sv, { d: `#!/bin/sh\n### BEGIN INIT INFO\n# Provides:          ${sv}\n### END INIT INFO\n`, mode: 0o755 });
+  for (const lv of ['2', '3', '4', '5']) { const rc = dir('etc', 'rc' + lv + '.d'); for (const sv of ['cron', 'rsyslog', 'ssh', 'sudo']) put(rc, 'S01' + sv, { t: 'l', tgt: '../init.d/' + sv, mode: 0o777 }); }
+  for (const lv of ['0', '6']) { const rc = dir('etc', 'rc' + lv + '.d'); for (const sv of ['cron', 'rsyslog', 'ssh']) put(rc, 'K01' + sv, { t: 'l', tgt: '../init.d/' + sv, mode: 0o777 }); }
+  { const rc = dir('etc', 'rcS.d'); for (const sv of ['kmod', 'procps']) put(rc, 'S01' + sv, { t: 'l', tgt: '../init.d/' + sv, mode: 0o777 }); }
+  // /var/log : journaux des ateliers
+  const log = dir('var', 'log');
+  put(log, 'dpkg.log.1', { d: dpkgLog(), mt: t0 - 35 * 864e5 });
+  const adm = { mode: 0o640, gid: 'adm' };
+  const L = { 'daemon.log': '2026-12-18T08:00:02 srv-debian systemd[1]: Starting ssh.service - OpenBSD Secure Shell server...\n', 'kern.log': '2026-12-18T07:59:58 srv-debian kernel: Linux version 6.12.48+deb13-amd64\n', 'mail.log': '', 'mail.warn': '', 'mail.err': '', 'mail.info': '', 'user.log': '', 'messages': '2026-12-18T08:00:01 srv-debian kernel: e1000 0000:00:03.0 ens18: link up\n', 'debug': '', 'cron.log': '2026-12-18T08:17:01 srv-debian CRON[1201]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)\n' };
+  for (const [k, v] of Object.entries(L)) put(log, k, Object.assign({ d: v, mt: t0 - 2 * 3600e3 }, adm));
+  put(log, 'btmp', { d: '', mode: 0o660, gid: 'utmp' }); put(log, 'wtmp', { d: '', sz: 18432, mode: 0o664, gid: 'utmp' }); put(log, 'lastlog', { d: '', sz: 292584, mode: 0o664, gid: 'utmp' }); put(log, 'faillog', { d: '', sz: 32128, mode: 0o644 });
+  const apt = dir('var', 'log', 'apt'); put(apt, 'history.log', { d: '\nStart-Date: 2026-11-10  09:01:12\nCommandline: apt upgrade\nUpgrade: libc6:amd64 (2.41-11, 2.41-12)\nEnd-Date: 2026-11-10  09:02:40\n' }); put(apt, 'term.log', Object.assign({ d: '' }, adm));
+  dir('var', 'log', 'installer'); dir('var', 'log', 'journal'); dir('var', 'log', 'private').mode = 0o700; dir('var', 'log', 'runit');
+  // /home : répertoires personnels en 700 (défaut Debian 13) et fichier Edition des ateliers
+  const home = get('home', 'stagiaire'); if (home) { home.mode = 0o700; if (!home.kids.Edition) home.kids.Edition = node('f', { uid: USER, gid: USER, d: EDITION, mt: t0 - 40 * 864e5 }); }
+  const paul = get('home', 'paul'); if (paul) { paul.mode = 0o700; if (!paul.kids.Edition) paul.kids.Edition = node('f', { uid: 'paul', gid: 'paul', d: EDITION, mt: t0 - 30 * 864e5 }); }
+  const usr = get('usr', 'sbin'); if (usr) for (const b of ['agetty', 'cron', 'rsyslogd', 'shutdown', 'reboot', 'adduser', 'deluser', 'usermod', 'userdel', 'groupadd', 'fdisk', 'mkfs', 'ip']) put(usr, b, { d: '\x7fELF binaire', mode: 0o755, sz: 60000 + b.length * 3001, elf: 1 });
 }
 // Une clé USB montée dans ~/cle_usb : autre système de fichiers (/dev/sdb1), piège pour find sans -mount/-xdev
 function addMount(root, t0) {
@@ -572,8 +627,9 @@ class Shell {
     const t0 = saved && saved.t0 || Date.now();
     this.t0 = t0;
     this.root = saved && saved.fs ? loadFs(saved.fs) : buildFs(t0);
-    if (saved && saved.fs) { addMount(this.root, t0); addTraps(this.root, t0); }
-    this.cwd = saved && saved.cwd || HOME + '/labo';
+    if (saved && saved.fs) { addMount(this.root, t0); addTraps(this.root, t0); addAteliers(this.root, t0); }
+    this.cwd = saved && saved.cwd || HOME;
+    this.pw = saved && saved.pw || null; this.pwDate = saved && saved.pwDate || null;
     this.oldpwd = saved && saved.oldpwd || HOME;
     this.hist = saved && saved.hist || [];
     this.aliases = saved && saved.aliases || { ls: 'ls --color=auto', grep: 'grep --color=auto' };
@@ -596,7 +652,7 @@ class Shell {
   save() {
     const vars = {};
     for (const [k, o] of Object.entries(this.vars)) if (!['PWD', 'OLDPWD'].includes(k)) vars[k] = o;
-    return { t0: this.t0, fs: dumpFs(this.root), cwd: this.cwd, oldpwd: this.oldpwd, hist: this.hist.slice(-500), aliases: this.aliases, vars, jobs: this.jobs.filter(j => j.state !== 'Fini'), nextPid: this.nextPid, extglob: this.extglob, umask: this.umask };
+    return { t0: this.t0, fs: dumpFs(this.root), cwd: this.cwd, oldpwd: this.oldpwd, hist: this.hist.slice(-500), aliases: this.aliases, vars, jobs: this.jobs.filter(j => j.state !== 'Fini'), nextPid: this.nextPid, extglob: this.extglob, umask: this.umask, pw: this.pw || null, pwDate: this.pwDate || null };
   }
   on(fn) { this.listeners.push(fn); }
   emit(s, err) { for (const f of this.listeners) f(s, err); }
@@ -687,6 +743,20 @@ class Shell {
   mkfile(p) { return this.writeFile(p, '', true); }
 
   /* ---------- entrée clavier pendant une commande */
+  // « exit » au niveau de connexion : la session se ferme, puis on simule une reconnexion SSH (comme avec PuTTY)
+  async relogin(out) {
+    out('déconnexion\nConnection to 10.0.0.10 closed.\n\n(simulation : nouvelle connexion SSH au serveur)\nlogin as: ' + USER + '\n');
+    for (;;) {
+      out(`${USER}@10.0.0.10's password: `); this.noEcho = true; let l;
+      try { l = await this.waitInput(); } catch (e) { l = undefined; } finally { this.noEcho = false; out('\n'); }
+      if (l === undefined || l === null) continue;
+      if (!this.pw || l === this.pw) break;
+      out('Access denied\n');
+    }
+    const last = this.lastLogin || new Date(this.t0 - 86400e3); this.lastLogin = new Date();
+    out(`Linux ${HOST} 6.12.48+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.48-1 (2025-09-20) x86_64\n\nThe programs included with the Debian GNU/Linux system are free software;\nthe exact distribution terms for each program are described in the\nindividual files in /usr/share/doc/*/copyright.\n\nDebian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent\npermitted by applicable law.\nLast login: ${fmtDate('%a %b %e %H:%M:%S %Y', last)} from 10.0.0.42\n`);
+    this.oldpwd = this.cwd; this.cwd = HOME; this.jobs = [];
+  }
   waitInput() {
     if (this.sig) { const k = this.sig; this.sig = null; return Promise.reject(new Interrupt(k)); }
     if (this.inq && this.inq.length) return Promise.resolve(this.inq.shift());
@@ -980,7 +1050,7 @@ class Shell {
       this.lastLine = line;
       await this.execSrc(line, { out, err, tty: true });
     } catch (e) {
-      if (e instanceof ExitShell) { if (this.scopes.length) { this.popScope(); } else { out('déconnexion\n(la session simulée reste ouverte)\n'); } }
+      if (e instanceof ExitShell) { if (this.scopes.length) { this.popScope(); } else { await this.relogin(out); } }
       else if (e instanceof Interrupt) { }
       else { err('-bash: ' + (e.message || e) + '\n'); this.status = 2; }
     } finally { this.busy = false; this.waiter = null; this.inq = []; this.sig = null; this.reapJobs(out); }
@@ -1361,6 +1431,7 @@ const BUILTIN = {
   async exit(ctx, sh) { throw new ExitShell(parseInt(ctx.argv[1] || '0')); },
   async logout(ctx, sh) { throw new ExitShell(0); },
   async bash(ctx, sh) {
+    if (ctx.argv.includes('--version')) { ctx.out('GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)\nCopyright (C) 2022 Free Software Foundation, Inc.\nLicence GPLv3+ : GNU GPL version 3 ou ultérieure <http://gnu.org/licenses/gpl.html>\n\nCeci est un logiciel libre ; vous êtes libre de le modifier et de le redistribuer.\nAUCUNE GARANTIE n\'est fournie, dans les limites permises par la loi.\n'); return 0; }
     const f = ctx.argv.slice(1).find(x => !x.startsWith('-'));
     if (f) { let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`bash: ${f}: ${e.message}\n`); return 127; } return await sh.runScript(t, ctx, false, f); }
     sh.pushScope(); return 0;
@@ -1434,6 +1505,641 @@ function jobRef(sh, ref) {
 }
 
 /* ------------------------------------------------------------------ commandes externes */
+/* ------------------------------------------------------------------ vim (vim.basic de Debian 13, messages en français)
+   Éditeur piloté touche par touche : l'interface appelle ed.key('a'), ed.key('<Esc>')… puis ed.render(lignes, colonnes). */
+class Vim {
+  constructor(sh, ctx, file) {
+    this.sh = sh; this.ctx = ctx; this.file = file || null;
+    this.lines = ['']; this.ids = [0]; this.nid = 1;
+    this.cy = 0; this.cx = 0; this.want = 0; this.top = 0;
+    this.mode = 'n'; this.count = ''; this.op = null; this.opCount = ''; this.pend = null;
+    this.reg = { t: '', lw: false }; this.undo = []; this.redo = []; this.changes = 0; this.modified = false;
+    this.search = null; this.sdir = 1; this.lastSub = null; this.lastRepl = null;
+    this.cmd = ''; this.cmdType = ':'; this.msg = ''; this.msgErr = false; this.more = null;
+    this.opt = { number: false, ts: 8, ai: false, ic: false, hls: false, list: false, ruler: true, cp: false };
+    this.dot = null; this.rec = null; this.insStart = null; this.ro = false;
+    this.done = new Promise(r => { this.finish = r; }); this.closed = false; this.q = Promise.resolve();
+    this.rows = 24; this.cols = 80;
+  }
+  /* ---------- fichier */
+  load() {
+    const sh = this.sh;
+    try { const rc = sh.readFile(sh.vars.HOME ? sh.vars.HOME.v + '/.vimrc' : '/home/stagiaire/.vimrc'); for (const l of rc.split('\n')) { const t = l.trim().replace(/^:+/, ''); if (t && !t.startsWith('"')) this.ex(t, true).catch(() => { }); } this.msg = ''; this.msgErr = false; } catch (e) { }
+    if (!this.file) { this.msg = ''; return; }
+    let n = null; try { n = sh.stat(this.file); } catch (e) { }
+    if (n && n.t === 'd') { this.msg = `"${this.file}" est un répertoire`; return; }
+    if (!n) { this.msg = `"${this.file}" [Nouveau]`; return; }
+    let t; try { t = sh.readFile(this.file); } catch (e) { this.msg = `"${this.file}" [Permission refusée]`; this.ro = true; return; }
+    if (!sh.can(n, 2)) this.ro = true;
+    const noeol = t.length && !t.endsWith('\n');
+    this.setAll(t.replace(/\n$/, '').split('\n'));
+    this.msg = `"${this.file}"${this.ro ? ' [lecture seule]' : ''}${noeol ? ' [noeol]' : ''} ${this.lines.length}L, ${bytes(t)}O`;
+  }
+  setAll(arr) { this.lines = arr.length ? arr : ['']; this.ids = this.lines.map(() => this.nid++); }
+  text() { return this.lines.join('\n') + '\n'; }
+  write(name, force, range) {
+    name = name || this.file; if (!name) { this.err('E32: Aucun nom de fichier'); return false; }
+    const lines = range ? this.lines.slice(range[0], range[1] + 1) : this.lines;
+    const data = lines.join('\n') + '\n';
+    let isNew = !this.sh.exists(name);
+    if (this.ro && name === this.file && !force) { this.err("E45: L'option 'readonly' est activée (ajoutez ! pour passer outre)"); return false; }
+    try { this.sh.writeFile(name, data, false); } catch (e) { this.err(`"${name}" E212: Impossible d'ouvrir le fichier pour l'écriture`); return false; }
+    if (!this.file) this.file = name;
+    if (name === this.file && !range) this.modified = false;
+    this.msg = `"${name}" ${isNew ? '[Nouveau] ' : ''}${lines.length}L, ${bytes(data)}O écrit(s)`; this.msgErr = false;
+    return true;
+  }
+  err(m) { this.msg = m; this.msgErr = true; }
+  /* ---------- modifications de lignes (garder les identifiants pour :g) */
+  setLine(i, s) { this.lines[i] = s; }
+  insLines(i, arr) { this.lines.splice(i, 0, ...arr); this.ids.splice(i, 0, ...arr.map(() => this.nid++)); }
+  delLines(i, n) { const r = this.lines.splice(i, n); this.ids.splice(i, n); if (!this.lines.length) { this.lines = ['']; this.ids = [this.nid++]; } return r; }
+  snap() { this.undo.push({ l: this.lines.slice(), i: this.ids.slice(), y: this.cy, x: this.cx, m: this.modified }); if (this.undo.length > 1000) this.undo.shift(); this.redo = []; this.modified = true; this.changes++; }
+  /* ---------- curseur */
+  line() { return this.lines[this.cy]; }
+  clampX(ins) { const L = this.line().length; this.cx = Math.max(0, Math.min(this.cx, ins ? L : Math.max(0, L - 1))); }
+  clampY() { this.cy = Math.max(0, Math.min(this.cy, this.lines.length - 1)); }
+  firstNb(y) { const m = this.lines[y].match(/^\s*/)[0].length; return Math.min(m, Math.max(0, this.lines[y].length - 1)); }
+  /* mots : classe 0 espace, 1 mot, 2 ponctuation ; big = W/B/E */
+  cls(c, big) { if (c === undefined || /\s/.test(c)) return 0; if (big) return 1; return /[\wÀ-ÿ]/.test(c) ? 1 : 2; }
+  pos(y, x) { return { y, x }; }
+  charAt(p) { const l = this.lines[p.y]; return p.x < l.length ? l[p.x] : '\n'; }
+  next(p) { if (p.x < this.lines[p.y].length - 1) return { y: p.y, x: p.x + 1 }; if (p.y < this.lines.length - 1) return { y: p.y + 1, x: -1 }; return null; } // x = -1 : saut de ligne
+  wordFwd(p, big) {
+    const L = this.lines; let { y, x } = p; const c0 = this.cls(L[y][x], big);
+    // sauter le mot courant
+    if (c0) while (x < L[y].length && this.cls(L[y][x], big) === c0) x++;
+    // sauter les blancs (une ligne vide compte comme un mot)
+    for (;;) {
+      while (x < L[y].length && this.cls(L[y][x], big) === 0) x++;
+      if (x < L[y].length) return { y, x };
+      if (y >= L.length - 1) return { y, x: Math.max(0, L[y].length - 1), end: true };
+      y++; x = 0; if (!L[y].length) return { y, x: 0 };
+    }
+  }
+  wordEnd(p, big) {
+    const L = this.lines; let { y, x } = p; x++;
+    for (;;) {
+      while (x < L[y].length && this.cls(L[y][x], big) === 0) x++;
+      if (x < L[y].length) break;
+      if (y >= L.length - 1) return { y, x: Math.max(0, L[y].length - 1) };
+      y++; x = 0;
+    }
+    const c = this.cls(L[y][x], big); while (x + 1 < L[y].length && this.cls(L[y][x + 1], big) === c) x++;
+    return { y, x };
+  }
+  wordBack(p, big) {
+    const L = this.lines; let { y, x } = p; x--;
+    for (;;) {
+      while (x >= 0 && this.cls(L[y][x], big) === 0) x--;
+      if (x >= 0) break;
+      if (y === 0) return { y: 0, x: 0 };
+      y--; x = L[y].length - 1; if (x < 0) return { y, x: 0 };
+    }
+    const c = this.cls(L[y][x], big); while (x > 0 && this.cls(L[y][x - 1], big) === c) x--;
+    return { y, x };
+  }
+  /* ---------- expressions régulières de vim -> JavaScript */
+  vre(pat, flags) {
+    let out = '', i = 0, ic = this.opt.ic;
+    if (pat.includes('\\c')) { ic = true; pat = pat.replace(/\\c/g, ''); } if (pat.includes('\\C')) { ic = false; pat = pat.replace(/\\C/g, ''); }
+    const POS = { alpha: 'a-zA-ZÀ-ÿ', digit: '0-9', alnum: 'a-zA-Z0-9À-ÿ', upper: 'A-ZÀ-Þ', lower: 'a-zß-ÿ', space: '\\s', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
+    while (i < pat.length) {
+      const c = pat[i];
+      if (c === '\\') {
+        const d = pat[i + 1]; i += 2;
+        if (d === undefined) { out += '\\\\'; break; }
+        if ('()|+?'.includes(d)) out += d; else if (d === '=') out += '?';
+        else if (d === '{') { const e = pat.indexOf('}', i); let body = pat.slice(i, e < 0 ? pat.length : e).replace(/\\$/, ''); i = e < 0 ? pat.length : e + 1; if (body.startsWith('-')) out += '{' + (body.slice(1) || '0,') + '}?'; else out += '{' + (body || '0,') + '}'; }
+        else if (d === '<') out += '(?<![\\wÀ-ÿ])(?=[\\wÀ-ÿ])'; else if (d === '>') out += '(?<=[\\wÀ-ÿ])(?![\\wÀ-ÿ])';
+        else if ('sSdDwW'.includes(d)) out += '\\' + d; else if (d === 'a') out += '[A-Za-z]'; else if (d === 'l') out += '[a-z]'; else if (d === 'u') out += '[A-Z]'; else if (d === 'x') out += '[0-9A-Fa-f]';
+        else if (d === 't') out += '\\t'; else if (d === 'n') out += '\\n'; else if (d === 'e') out += '\\x1b'; else if (/[1-9]/.test(d)) out += '\\' + d;
+        else out += d.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+        continue;
+      }
+      if (c === '[') {
+        let j = i + 1; if (pat[j] === '^') j++; if (pat[j] === ']') j++;
+        while (j < pat.length && pat[j] !== ']') { if (pat[j] === '[' && pat[j + 1] === ':') { const e = pat.indexOf(':]', j); j = e < 0 ? j + 1 : e + 2; continue; } if (pat[j] === '\\') j++; j++; }
+        if (j >= pat.length) { out += '\\['; i++; continue; }
+        let body = pat.slice(i + 1, j).replace(/\[:(\w+):\]/g, (m, k) => POS[k] || m);
+        if (body.startsWith('^')) body = '^' + body.slice(1).replace(/\\(?![\\\]\-^nt])/g, '\\\\').replace(/\[/g, '\\['); else body = body.replace(/\\(?![\\\]\-^nt])/g, '\\\\').replace(/\[/g, '\\[');
+        out += '[' + body + ']'; i = j + 1; continue;
+      }
+      if (c === '~') { out += (this.lastRepl || '').replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); i++; continue; }
+      if ('+?{}()|/'.includes(c)) { out += '\\' + c; i++; continue; }
+      if (c === '*' && (i === 0 || pat[i - 1] === '^' && i === 1)) { out += '\\*'; i++; continue; }
+      if (c === '^' && i !== 0 && !(pat[i - 1] === '(' && pat[i - 2] === '\\') && !(pat[i - 1] === '|' && pat[i - 2] === '\\')) { out += '\\^'; i++; continue; }
+      if (c === '$' && i !== pat.length - 1 && !(pat[i + 1] === '\\' && (pat[i + 2] === ')' || pat[i + 2] === '|'))) { out += '\\$'; i++; continue; }
+      out += c; i++;
+    }
+    return new RegExp(out, (flags || '') + (ic ? 'i' : ''));
+  }
+  pattern(p) { // motif vide = dernier motif
+    if (p === '' || p === undefined) { if (this.search === null) throw new VimErr('E35: Aucune expression régulière précédente'); return this.search; }
+    this.search = p; return p;
+  }
+  find(pat, dir, from) {
+    let re; try { re = this.vre(pat, 'g'); } catch (e) { throw new VimErr('E486: Motif introuvable : ' + pat); }
+    const L = this.lines, n = L.length;
+    const all = (l) => { const r = []; re.lastIndex = 0; let m; while ((m = re.exec(l)) !== null) { r.push(m.index); if (m[0] === '') re.lastIndex++; } return r; };
+    for (let k = 0; k <= n; k++) {
+      const raw = from.y + dir * k, y = ((raw % n) + n) % n, xs = all(L[y]);
+      let hit;
+      if (dir > 0) hit = k === 0 ? xs.find(x => x > from.x) : k === n ? xs.find(x => x <= from.x) : xs[0];
+      else { const c = k === 0 ? xs.filter(x => x < from.x) : k === n ? xs.filter(x => x >= from.x) : xs; hit = c[c.length - 1]; }
+      if (hit !== undefined) { re.lastIndex = hit; const mm = re.exec(L[y]); this.lastMatchLen = mm ? mm[0].length : 1; if (raw >= n || raw < 0) this.msg = dir > 0 ? 'La recherche a atteint la FIN, continue au DÉBUT' : 'La recherche a atteint le DÉBUT, continue à la FIN'; return { y, x: hit }; }
+    }
+    throw new VimErr('E486: Motif introuvable : ' + pat);
+  }
+  /* ---------- substitution */
+  subst(range, pat, rep, flags) {
+    const p = this.pattern(pat); if (rep === '~') rep = this.lastRepl || '';
+    this.lastSub = { p, rep, flags }; this.lastRepl = rep;
+    const re = this.vre(p, 'g' + (flags.includes('i') ? 'i' : ''));
+    let subs = 0, lines = 0, last = -1;
+    for (let y = range[0]; y <= range[1] && y < this.lines.length; y++) {
+      let n = 0; const l = this.lines[y];
+      const res = l.replace(re, (...m) => { if (!flags.includes('g') && n) return m[0]; n++; return this.expand(rep, m); });
+      if (n) { subs += n; lines++; last = y; if (!flags.includes('n')) { const parts = res.split('\r'); this.setLine(y, parts[0]); if (parts.length > 1) { this.insLines(y + 1, parts.slice(1)); range[1] += parts.length - 1; y += parts.length - 1; } } }
+    }
+    if (last >= 0) { this.cy = last; this.cx = this.firstNb(last); }
+    return { subs, lines };
+  }
+  expand(rep, m) {
+    const groups = m.slice(0, m.length - 2).filter(x => typeof x !== 'object');
+    let out = '', mode = '', one = '';
+    const add = s => { for (const ch of s) { let c = ch; if (one) { c = one === 'u' ? c.toUpperCase() : c.toLowerCase(); one = ''; } else if (mode) c = mode === 'U' ? c.toUpperCase() : c.toLowerCase(); out += c; } };
+    for (let i = 0; i < rep.length; i++) {
+      const c = rep[i];
+      if (c === '\\') {
+        const d = rep[++i];
+        if (d === undefined) { add('\\'); break; }
+        if (/[0-9]/.test(d)) add(groups[+d] || ''); else if (d === 'u' || d === 'l') one = d; else if (d === 'U' || d === 'L') mode = d; else if (d === 'E' || d === 'e') mode = '';
+        else if (d === 'r' || d === 'n') out += '\r'; else if (d === 't') out += '\t'; else add(d);
+        continue;
+      }
+      if (c === '&') { add(groups[0]); continue; }
+      if (c === '~') { add(this.lastRepl || ''); continue; }
+      add(c);
+    }
+    return out;
+  }
+  /* ---------- ligne de commande ex */
+  addr(s, i) { // renvoie [numéro de ligne (0-based) ou null, i]
+    let v = null; const L = this.lines;
+    const c = s[i];
+    if (c === '.') { v = this.cy; i++; } else if (c === '$') { v = L.length - 1; i++; }
+    else if (/\d/.test(c)) { const m = s.slice(i).match(/^\d+/)[0]; v = Math.min(+m, L.length) - 1; i += m.length; }
+    else if (c === '/' || c === '?') { const end = this.delimEnd(s, i + 1, c); const pat = s.slice(i + 1, end); const p = this.pattern(pat.replace(new RegExp('\\\\' + (c === '/' ? '\\/' : '\\?'), 'g'), c)); const r = this.find(p, c === '/' ? 1 : -1, { y: this.cy, x: c === '/' ? this.lines[this.cy].length : -1 }); this.msg = ''; v = r.y; i = end + (s[end] === c ? 1 : 0); }
+    else if (c === "'" && s[i + 1] === '<') { v = this.cy; i += 2; }
+    while (s[i] === '+' || s[i] === '-') { const sg = s[i] === '+' ? 1 : -1; i++; const m = s.slice(i).match(/^\d*/)[0]; i += m.length; v = (v === null ? this.cy : v) + sg * (m ? +m : 1); }
+    return [v, i];
+  }
+  delimEnd(s, i, d) { while (i < s.length && s[i] !== d) { if (s[i] === '\\') i++; i++; } return i; }
+  async ex(src, quiet) {
+    let s = src.replace(/^[\s:]+/, '');
+    if (!s) return;
+    if (/^\d+$/.test(s)) { this.cy = Math.max(0, Math.min(+s - 1, this.lines.length - 1)); this.cx = this.firstNb(this.cy); return; }
+    // plage
+    let range = null, i = 0;
+    if (s[0] === '%') { range = [0, this.lines.length - 1]; i = 1; }
+    else {
+      let [a, j] = this.addr(s, 0);
+      if (a !== null || s[j] === ',' || s[j] === ';') {
+        i = j; let b = a;
+        if (s[i] === ',' || s[i] === ';') { if (s[i] === ';' && a !== null) this.cy = a; i++; [b, i] = this.addr(s, i); if (b === null) b = a === null ? this.cy : a; if (a === null) a = this.cy; }
+        range = [a, b];
+      }
+    }
+    if (range && (range[0] < 0 || range[1] >= this.lines.length || range[0] > this.lines.length)) { if (range[1] >= this.lines.length || range[0] < 0) throw new VimErr('E16: Plage invalide'); }
+    if (range && range[0] > range[1]) range = [range[1], range[0]];
+    let rest = s.slice(i).replace(/^\s+/, '');
+    if (!rest) { if (range) { this.cy = range[1]; this.cx = this.firstNb(this.cy); } return; }
+    const m = rest.match(/^([a-zA-Z]+|[!&<>=#@~])(!?)\s*([\s\S]*)$/);
+    if (!m) throw new VimErr('E492: Commande inconnue : ' + rest);
+    let [, name, bang, arg] = m;
+    // s, g et v prennent un délimiteur collé
+    const sm = rest.match(/^(s(?:ubstitute)?)(?![a-zA-Z])([\s\S]*)$/) || (rest.startsWith('&') ? ['', '&', ''] : null);
+    if (sm) return this.exSubst(range, sm[1] === '&' ? '' : sm[2]);
+    const gm = rest.match(/^(g(?:lobal)?|v(?:global)?)(!?)([^\w\s"|])([\s\S]*)$/);
+    if (gm) return this.exGlobal(range, gm[1][0] === 'v' || gm[2] === '!', gm[3], gm[4]);
+    const r1 = range || [this.cy, this.cy];
+    const is = (...n) => n.includes(name);
+    if (is('w', 'write', 'wq', 'x', 'xit', 'exit', 'wa', 'wall', 'wqa', 'wqall', 'xa', 'xall', 'up', 'update', 'sav', 'saveas')) {
+      if (arg.startsWith('>>')) { const f = arg.slice(2).trim() || this.file; try { this.sh.writeFile(f, this.lines.slice(r1[0], r1[1] + 1).join('\n') + '\n', true); this.msg = `"${f}" ${r1[1] - r1[0] + 1}L écrit(s)`; } catch (e) { this.err(`E212: Impossible d'ouvrir le fichier pour l'écriture`); } return; }
+      if (arg.startsWith('!')) { await this.filterTo(range || [0, this.lines.length - 1], arg.slice(1)); return; }
+      const quit = is('wq', 'x', 'xit', 'exit', 'wqa', 'wqall', 'xa', 'xall');
+      if (is('x', 'xit', 'exit', 'xa', 'xall', 'up', 'update') && !this.modified && !arg) { if (quit) this.close(); return; }
+      if (!this.write(arg || null, !!bang, range ? r1 : null)) return;
+      if (quit) this.close(); return;
+    }
+    if (is('q', 'quit', 'qa', 'qall', 'quita', 'quitall', 'clo', 'close')) {
+      if (this.modified && !bang) throw new VimErr("E37: Modifications non enregistrées (ajoutez ! pour passer outre)");
+      this.close(); return;
+    }
+    if (is('e', 'edit')) {
+      if (this.modified && !bang) throw new VimErr("E37: Modifications non enregistrées (ajoutez ! pour passer outre)");
+      if (arg) this.file = arg; this.undo = []; this.redo = []; this.modified = false; this.cy = 0; this.cx = 0; this.load(); return;
+    }
+    if (is('set', 'se', 'setl', 'setlocal', 'setg')) return this.exSet(arg);
+    if (is('r', 'read')) {
+      let txt;
+      if (arg.startsWith('!')) { txt = await this.shell(arg.slice(1)); }
+      else { const f = arg || this.file; try { txt = this.sh.readFile(f); } catch (e) { throw new VimErr(`E484: Impossible d'ouvrir le fichier ${f}`); } }
+      const arr = txt.replace(/\n$/, '').split('\n'); if (!txt) return;
+      this.snap(); const at = range ? r1[1] + 1 : this.cy + 1; this.insLines(at, arr); this.cy = at; this.cx = this.firstNb(at);
+      if (arr.length > 2) this.msg = `${arr.length} lignes en plus`; return;
+    }
+    if (name === '!') {
+      if (range) { await this.filterTo(r1, arg, true); return; }
+      const out = await this.shell(arg);
+      this.more = { lines: [':' + (this.rawEx && /!/.test(this.rawEx) ? this.rawEx.replace(/^\s+/, '') : '!' + arg)].concat(out ? out.replace(/\n$/, '').split('\n') : []), fin: true };
+      return;
+    }
+    if (is('d', 'de', 'del', 'delete')) { this.snap(); const n = r1[1] - r1[0] + 1; this.reg = { t: this.lines.slice(r1[0], r1[1] + 1).join('\n'), lw: true }; this.delLines(r1[0], n); this.cy = Math.min(r1[0], this.lines.length - 1); this.cx = this.firstNb(this.cy); if (n > 2) this.msg = `${n} lignes en moins`; return; }
+    if (is('y', 'ya', 'yank')) { this.reg = { t: this.lines.slice(r1[0], r1[1] + 1).join('\n'), lw: true }; const n = r1[1] - r1[0] + 1; if (n > 2) this.msg = `${n} lignes copiées`; return; }
+    if (is('m', 'mo', 'move', 't', 'co', 'copy')) {
+      let [dst] = arg.trim() === '0' ? [-1] : this.addr(arg.trim(), 0); if (dst === null) throw new VimErr('E14: Adresse invalide');
+      if (arg.trim() === '0') dst = -1;
+      const n = r1[1] - r1[0] + 1, txt = this.lines.slice(r1[0], r1[1] + 1);
+      if (is('m', 'mo', 'move')) {
+        if (dst >= r1[0] && dst < r1[1]) throw new VimErr('E134: Impossible de déplacer une plage de lignes dans elle-même');
+        if (dst === r1[1]) return;
+        this.snap(); const idsT = this.ids.slice(r1[0], r1[1] + 1); this.lines.splice(r1[0], n); this.ids.splice(r1[0], n);
+        const at = dst > r1[1] ? dst - n + 1 : dst + 1; this.lines.splice(at, 0, ...txt); this.ids.splice(at, 0, ...idsT);
+        this.cy = at + n - 1; this.cx = this.firstNb(this.cy); if (n > 2) this.msg = `${n} lignes déplacées`; return;
+      }
+      this.snap(); this.insLines(dst + 1, txt); this.cy = dst + n; this.cx = this.firstNb(this.cy); if (n > 2) this.msg = `${n} lignes en plus`; return;
+    }
+    if (is('j', 'join')) { this.snap(); const a = r1[0], b = Math.max(r1[1], a + 1); for (let k = a; k < b && a + 1 < this.lines.length; k++) this.joinLines(a, true); return; }
+    if (is('u', 'un', 'undo')) return this.doUndo(); if (is('red', 'redo')) return this.doRedo();
+    if (is('noh', 'nohlsearch')) { this.hlOff = true; return; }
+    if (is('p', 'pr', 'print', 'nu', 'number', '#', 'l', 'list')) { const ls = []; for (let k = r1[0]; k <= r1[1]; k++) ls.push((is('nu', 'number', '#') ? pad(k + 1, 3) + ' ' : '') + this.lines[k]); this.more = { lines: ls }; this.cy = r1[1]; return; }
+    if (is('f', 'fi', 'file')) { this.info(); return; }
+    if (is('sor', 'sort')) { this.snap(); const a = range ? r1 : [0, this.lines.length - 1]; const part = this.lines.slice(a[0], a[1] + 1); const num = arg.includes('n'); part.sort((x, y) => num ? (parseFloat(x.match(/-?\d+/)) || 0) - (parseFloat(y.match(/-?\d+/)) || 0) : x < y ? -1 : x > y ? 1 : 0); if (bang) part.reverse(); this.lines.splice(a[0], part.length, ...part); return; }
+    if (is('h', 'help')) throw new VimErr("E149: Désolé, l'aide n'est pas disponible dans ce simulateur : voir l'onglet Cours");
+    if (is('norm', 'normal')) { for (let k = r1[0]; k <= r1[1]; k++) { this.cy = k; this.cx = 0; for (const t of this.parseKeys(arg)) await this.normalKey(t); if (this.mode === 'i') this.keyIns('<Esc>'); } return; }
+    if (is('syntax', 'sy', 'filetype', 'colorscheme', 'colo', 'hi', 'highlight', 'nnoremap', 'map', 'inoremap', 'let', 'source', 'so')) return;
+    throw new VimErr('E492: Commande inconnue : ' + rest);
+  }
+  exSubst(range, arg) {
+    const r = range || [this.cy, this.cy];
+    let pat, rep, flags = '';
+    if (!arg || /^[&cegiInp#lr\d\s]*$/.test(arg)) { if (!this.lastSub) throw new VimErr('E35: Aucune expression régulière précédente'); pat = this.lastSub.p; rep = this.lastSub.rep; flags = (arg || '').replace(/&/, this.lastSub.flags); }
+    else {
+      const d = arg[0]; if (/[\w\s"|\\]/.test(d)) throw new VimErr('E146: Les expressions régulières ne peuvent pas être délimitées par des lettres');
+      const e1 = this.delimEnd(arg, 1, d); pat = arg.slice(1, e1).split('\\' + d).join(d);
+      if (e1 >= arg.length) { rep = ''; } else { const e2 = this.delimEnd(arg, e1 + 1, d); rep = arg.slice(e1 + 1, e2).split('\\' + d).join(d); flags = arg.slice(e2 + 1).trim(); }
+    }
+    if (!this.inGlobal) this.snap();
+    const before = this.lines.length;
+    const res = this.subst([r[0], r[1]], pat, rep, flags);
+    if (!res.subs) { if (this.inGlobal) return; if (!flags.includes('e')) { this.undo.pop(); throw new VimErr('E486: Motif introuvable : ' + this.search); } return; }
+    if (this.inGlobal) { this.gSubs = (this.gSubs || 0) + res.subs; this.gLines = (this.gLines || 0) + res.lines; return; }
+    if (res.subs > 2 || res.lines > 2) this.msg = `${res.subs} substitution${res.subs > 1 ? 's' : ''} sur ${res.lines} ligne${res.lines > 1 ? 's' : ''}`;
+  }
+  async exGlobal(range, inv, d, rest) {
+    if (this.inGlobal) throw new VimErr('E147: Impossible de faire :global récursivement');
+    const e = this.delimEnd(rest, 0, d); const pat = this.pattern(rest.slice(0, e).split('\\' + d).join(d)); let cmd = rest.slice(e + 1).trim() || 'p';
+    const re = this.vre(pat);
+    const r = range || [0, this.lines.length - 1];
+    const marks = []; for (let y = r[0]; y <= r[1]; y++) if (re.test(this.lines[y]) !== inv) marks.push(this.ids[y]);
+    if (!marks.length) { this.msg = inv ? 'Motif trouvé dans toutes les lignes : ' + pat : 'Motif introuvable : ' + pat; this.msgErr = false; return; }
+    this.snap(); this.inGlobal = true; this.gSubs = 0; this.gLines = 0; const before = this.lines.length; const printed = [];
+    try {
+      for (const id of marks) {
+        const y = this.ids.indexOf(id); if (y < 0) continue;
+        this.cy = y; this.cx = 0;
+        if (/^p(rint)?$/.test(cmd)) { printed.push(this.lines[y]); continue; }
+        if (/^nu?(mber)?$|^#$/.test(cmd)) { printed.push(pad(y + 1, 3) + ' ' + this.lines[y]); continue; }
+        await this.ex(cmd, true);
+      }
+    } finally { this.inGlobal = false; }
+    if (printed.length) { this.undo.pop(); this.changes--; this.more = { lines: printed }; return; }
+    const diff = this.lines.length - before;
+    if (this.gSubs) { if (this.gSubs > 2 || this.gLines > 2) this.msg = `${this.gSubs} substitution${this.gSubs > 1 ? 's' : ''} sur ${this.gLines} ligne${this.gLines > 1 ? 's' : ''}`; }
+    else if (diff < -2) this.msg = `${-diff} lignes en moins`; else if (diff > 2) this.msg = `${diff} lignes en plus`;
+    else if (/^m/.test(cmd) && marks.length > 2) this.msg = `${marks.length} lignes déplacées`;
+    if (/^s/.test(cmd) && !this.gSubs) { this.undo.pop(); this.changes--; this.msg = 'Motif introuvable : ' + (this.search || pat); }
+  }
+  exSet(arg) {
+    if (!arg || arg === 'all') { this.more = { lines: ['--- Options ---', `  ${this.opt.ai ? '' : 'no'}autoindent      ${this.opt.hls ? '' : 'no'}hlsearch        ${this.opt.number ? '' : 'no'}number          tabstop=${this.opt.ts}`, `  ${this.opt.cp ? '' : 'no'}compatible      ${this.opt.ic ? '' : 'no'}ignorecase      ${this.opt.list ? '' : 'no'}list            ruler`] }; return; }
+    for (const a of arg.split(/\s+/)) {
+      if (!a) continue;
+      const m = a.match(/^(no|inv)?([a-z]+)(\?|!|&)?(?:([+^-]?=)(.*))?$/); if (!m) throw new VimErr('E518: Option inconnue : ' + a);
+      const [, pre, nm, q, eq, val] = m;
+      const B = { number: 'number', nu: 'number', autoindent: 'ai', ai: 'ai', ignorecase: 'ic', ic: 'ic', hlsearch: 'hls', hls: 'hls', list: 'list', ruler: 'ruler', ru: 'ruler', compatible: 'cp', cp: 'cp', smartcase: null, scs: null, incsearch: null, is: null, showmode: null, smd: null, showcmd: null, sc: null, expandtab: null, et: null, wrap: null, cindent: null, smartindent: null, si: null, cursorline: null, cul: null, relativenumber: null, rnu: null, paste: null, wildmenu: null, mouse: null };
+      const N = { tabstop: 'ts', ts: 'ts', shiftwidth: null, sw: null, softtabstop: null, sts: null, background: null, bg: null, encoding: null, enc: null, fileencoding: null, fenc: null, textwidth: null, tw: null, mouse: null, laststatus: null, ls: null, scrolloff: null, so: null, history: null, hi: null, backspace: null, bs: null, syntax: null, syn: null, filetype: null, ft: null, undolevels: null, ul: null, nocompatible: null };
+      if (nm in B && !eq) {
+        const k = B[nm]; if (!k) continue;
+        if (q === '?') { this.msg = `  ${this.opt[k] ? '' : 'no'}${nm}`; continue; }
+        this.opt[k] = pre === 'no' ? false : pre === 'inv' || q === '!' ? !this.opt[k] : true;
+        if (k === 'hls' && this.opt[k]) this.hlOff = false; continue;
+      }
+      if (nm in N) {
+        const k = N[nm];
+        if (!eq) { if (q === '?' || !pre) { this.msg = `  ${nm}=${k ? this.opt[k] : ''}`; } continue; }
+        if (!k) continue;
+        const v = parseInt(val, 10); if (!(v > 0)) throw new VimErr(`E487: L'argument doit être positif : ${a}`); this.opt[k] = v; continue;
+      }
+      throw new VimErr('E518: Option inconnue : ' + a);
+    }
+  }
+  async shell(cmd) {
+    let out = '';
+    const io = { out: s => { out += s; }, err: s => { out += s; }, tty: false };
+    try { await this.sh.execSrc(cmd, io); } catch (e) { if (e && e.message) out += e.message + '\n'; }
+    return out.replace(/\x1b\[[0-9;]*m/g, '');
+  }
+  async filterTo(r, cmd, replace) {
+    const input = this.lines.slice(r[0], r[1] + 1).join('\n') + '\n';
+    let out = '';
+    const sh = this.sh, oldIn = sh.stdinFeed;
+    const io = { out: s => { out += s; }, err: s => { out += s; }, tty: false, stdin: input };
+    try { await sh.execSrc(cmd, io); } catch (e) { }
+    if (!replace) { this.more = { lines: ['', ':w !' + cmd].concat(out.replace(/\n$/, '').split('\n')), fin: true }; return; }
+    this.snap(); const arr = out.replace(/\n$/, '').split('\n'); this.delLines(r[0], r[1] - r[0] + 1); this.insLines(r[0], arr); this.cy = r[0]; this.cx = 0;
+    const n = r[1] - r[0] + 1; if (n > 2) this.msg = `${n} lignes filtrées`;
+  }
+  info() { const n = this.lines.length; this.msg = `"${this.file || '[Aucun nom]'}"${this.modified ? ' [Modifié]' : ''} ${n} ligne${n > 1 ? 's' : ''} --${Math.round(100 * (this.cy + 1) / n)}%--`; this.msgErr = false; }
+  doUndo() {
+    if (!this.undo.length) { this.msg = 'Déjà à la modification la plus ancienne'; return; }
+    const s = this.undo.pop(); this.redo.push({ l: this.lines.slice(), i: this.ids.slice(), y: this.cy, x: this.cx });
+    this.lines = s.l; this.ids = s.i; this.cy = Math.min(s.y, this.lines.length - 1); this.cx = s.x; this.clampX(); this.modified = !!s.m;
+    this.msg = `1 modification ; avant #${this.undo.length + 1}`; this.msgErr = false;
+  }
+  doRedo() {
+    if (!this.redo.length) { this.msg = 'Déjà à la modification la plus récente'; return; }
+    const s = this.redo.pop(); this.undo.push({ l: this.lines.slice(), i: this.ids.slice(), y: this.cy, x: this.cx });
+    this.lines = s.l; this.ids = s.i; this.cy = Math.min(s.y, this.lines.length - 1); this.cx = s.x; this.clampX(); this.modified = true;
+    this.msg = `1 modification ; après #${this.undo.length}`; this.msgErr = false;
+  }
+  joinLines(y, spaces) {
+    if (y + 1 >= this.lines.length) return false;
+    const a = this.lines[y], b = this.lines[y + 1];
+    const bt = spaces ? b.replace(/^\s+/, '') : b;
+    const sep = spaces && a.length && bt.length && !/\s$/.test(a) && !bt.startsWith(')') ? ' ' : '';
+    this.setLine(y, (spaces ? a.replace(/\s+$/, '') : a) + sep + bt); this.delLines(y + 1, 1); this.cx = (spaces ? a.replace(/\s+$/, '') : a).length; return true;
+  }
+  close() { if (this.closed) return; this.closed = true; this.finish(); }
+  /* ---------- touches */
+  parseKeys(s) { const out = []; const re = /<([A-Za-z-]+)>|([\s\S])/g; let m; while ((m = re.exec(s))) out.push(m[1] ? '<' + m[1] + '>' : m[2]); return out; }
+  feed(s) { for (const k of this.parseKeys(s)) this.key(k); return this.q; }
+  key(k) { this.q = this.q.then(() => this.handle(k)).catch(e => { if (e instanceof VimErr) this.err(e.message); else { this.err('Erreur interne : ' + e.message); } }); return this.q; }
+  async handle(k) {
+    if (this.closed) return;
+    if (k === '<C-c>' && this.mode === 'n' && !this.op && !this.count) { this.msg = 'Tapez :qa! puis <Entrée> pour abandonner les modifications et quitter Vim'; this.msgErr = false; return; }
+    if (this.more) { // « Appuyez sur ENTRÉE »
+      this.more = null; this.msg = '';
+      if (k === ':') { this.mode = 'c'; this.cmdType = ':'; this.cmd = ''; } return;
+    }
+    if (this.mode === 'c') return this.keyCmd(k);
+    if (this.mode === 'i' || this.mode === 'R') { this.keyIns(k); return; }
+    this.msg = ''; this.msgErr = false;
+    await this.normalKey(k);
+  }
+  async keyCmd(k) {
+    if (k === '<Esc>' || k === '<C-c>') { this.mode = 'n'; this.cmd = ''; return; }
+    if (k === '<BS>') { if (!this.cmd) { this.mode = 'n'; return; } this.cmd = this.cmd.slice(0, -1); return; }
+    if (k === '<C-u>') { this.cmd = ''; return; }
+    if (k === '<Up>' || k === '<Down>') { const h = this.cmdType === ':' ? (this.hist || []) : (this.shist || []); if (!h.length) return; this.hi = Math.max(0, Math.min(h.length, (this.hi ?? h.length) + (k === '<Up>' ? -1 : 1))); this.cmd = h[this.hi] || ''; return; }
+    if (k === '<Tab>') { this.cmd += '\t'; return; }
+    if (k === '<CR>') {
+      const c = this.cmd, t = this.cmdType; this.mode = 'n'; this.cmd = ''; this.hi = undefined;
+      if (t === ':') { if (c.trim()) (this.hist = this.hist || []).push(c); this.msg = ''; this.msgErr = false; this.rawEx = c; try { await this.ex(c); } finally { this.rawEx = null; } this.clampY(); this.clampX(); return; }
+      (this.shist = this.shist || []).push(c);
+      const dir = t === '/' ? 1 : -1; this.sdir = dir;
+      let ci = 0, pat = c, off = ''; for (; ci < c.length; ci++) { if (c[ci] === '\\') { ci++; continue; } if (c[ci] === t) { pat = c.slice(0, ci); off = c.slice(ci + 1); break; } }
+      const p = this.pattern(pat.split('\\' + t).join(t)); this.hlOff = false;
+      let r = this.find(p, dir, { y: this.cy, x: this.cx });
+      const om = /^([es])?([+-]?\d*)$/.exec(off.trim());
+      if (om && off.trim()) { const n = om[2] === '+' || om[2] === '-' ? +(om[2] + '1') : +(om[2] || 0); if (om[1] === 'e') r = { y: r.y, x: Math.max(0, r.x + (this.lastMatchLen || 1) - 1 + n) }; else if (om[1] === 's') r = { y: r.y, x: Math.max(0, r.x + n) }; else if (n) { r = { y: Math.max(0, Math.min(this.lines.length - 1, r.y + n)), x: 0 }; } }
+      if (this.pendOp) { const op = this.pendOp; this.pendOp = null; this.applyOp(op, { y: this.cy, x: this.cx }, r, false, false); return; }
+      this.cy = r.y; this.cx = r.x; if (!this.msg || this.msgErr) { this.msg = t + c; this.msgErr = false; } return;
+    }
+    if (k.length === 1) this.cmd += k;
+  }
+  keyIns(k) {
+    const l = this.line();
+    if (this.rec) this.rec.push(k);
+    if (k === '<Esc>' || k === '<C-c>') {
+      if (this.insCount > 1 && this.insText !== undefined) { const t = this.lines[this.cy].slice(this.insStartX, this.cx); for (let n = 1; n < this.insCount; n++) { this.setLine(this.cy, this.lines[this.cy].slice(0, this.cx) + t + this.lines[this.cy].slice(this.cx)); this.cx += t.length; } }
+      this.mode = 'n'; this.cx = Math.max(0, this.cx - 1); this.clampX(); this.msg = '';
+      if (this.rec) { this.dot = this.rec; this.rec = null; }
+      const b = this.insBase; if (b && this.undo[this.undo.length - 1] === b && b.l.length === this.lines.length && b.l.every((x, i) => x === this.lines[i])) { this.undo.pop(); this.changes--; this.modified = b.m; }
+      return;
+    }
+    if (k === '<CR>') { const ind = this.opt.ai ? l.match(/^\s*/)[0] : ''; this.setLine(this.cy, l.slice(0, this.cx)); this.insLines(this.cy + 1, [ind + l.slice(this.cx)]); this.cy++; this.cx = ind.length; this.insCount = 1; return; }
+    if (k === '<BS>' || k === '<C-h>') { if (this.cx > 0) { this.setLine(this.cy, l.slice(0, this.cx - 1) + l.slice(this.cx)); this.cx--; } else if (this.cy > 0) { const p = this.lines[this.cy - 1]; this.setLine(this.cy - 1, p + l); this.delLines(this.cy, 1); this.cy--; this.cx = p.length; } return; }
+    if (k === '<Del>') { if (this.cx < l.length) this.setLine(this.cy, l.slice(0, this.cx) + l.slice(this.cx + 1)); else this.joinLines(this.cy, false); return; }
+    if (k === '<C-w>') { const p = this.wordBack({ y: this.cy, x: this.cx }, false); const x0 = p.y === this.cy ? p.x : 0; this.setLine(this.cy, l.slice(0, x0) + l.slice(this.cx)); this.cx = x0; return; }
+    if (k === '<C-u>') { this.setLine(this.cy, l.slice(this.cx)); this.cx = 0; return; }
+    if (k === '<Left>') { if (this.cx > 0) this.cx--; this.insCount = 1; return; } if (k === '<Right>') { if (this.cx < l.length) this.cx++; this.insCount = 1; return; }
+    if (k === '<Up>' || k === '<Down>') { const ny = this.cy + (k === '<Up>' ? -1 : 1); if (ny >= 0 && ny < this.lines.length) { this.cy = ny; this.clampX(true); } this.insCount = 1; return; }
+    if (k === '<Home>') { this.cx = 0; return; } if (k === '<End>') { this.cx = l.length; return; }
+    if (k === '<Tab>') k = '\t';
+    if (k.length !== 1) return;
+    if (this.mode === 'R' && this.cx < l.length) { this.setLine(this.cy, l.slice(0, this.cx) + k + l.slice(this.cx + 1)); this.cx++; return; }
+    this.setLine(this.cy, l.slice(0, this.cx) + k + l.slice(this.cx)); this.cx++;
+  }
+  startIns(mode, keys, count, snapped) { if (!snapped) this.snap(); this.insBase = this.undo[this.undo.length - 1]; this.mode = mode || 'i'; this.insCount = count || 1; this.insStartX = this.cx; this.insText = ''; this.rec = keys ? keys.slice() : []; }
+  motion(k, n, p) { // renvoie { to, lw (ligne entière), incl (inclusif) } ou null
+    const L = this.lines; let { y, x } = p;
+    const N = n || 1;
+    switch (k) {
+      case 'h': case '<Left>': case '<BS>': return { to: { y, x: Math.max(0, x - N) }, excl: true };
+      case 'l': case '<Right>': case ' ': return { to: { y, x: Math.min(x + N, Math.max(0, L[y].length - (this.op ? 0 : 1))) }, excl: true };
+      case 'j': case '<Down>': case '<C-n>': case '+': case '<CR>': return { to: { y: Math.min(L.length - 1, y + N), x: k === '+' || k === '<CR>' ? this.firstNb(Math.min(L.length - 1, y + N)) : -2 }, lw: true };
+      case 'k': case '<Up>': case '<C-p>': case '-': return { to: { y: Math.max(0, y - N), x: k === '-' ? this.firstNb(Math.max(0, y - N)) : -2 }, lw: true };
+      case '0': case '<Home>': return { to: { y, x: 0 }, excl: true };
+      case '^': return { to: { y, x: this.firstNb(y) }, excl: true };
+      case '$': case '<End>': { const ny = Math.min(L.length - 1, y + N - 1); return { to: { y: ny, x: Math.max(0, L[ny].length - 1) }, incl: true, eol: true }; }
+      case 'w': case 'W': { let q = p; for (let i = 0; i < N; i++) { const r = this.wordFwd(q, k === 'W'); if (this.op && (i === N - 1) && r.y > q.y) { return { to: { y: q.y, x: L[q.y].length }, excl: true }; } q = r; if (r.end) { if (this.op) return { to: { y: r.y, x: L[r.y].length }, excl: true }; break; } } return { to: q, excl: true }; }
+      case 'e': case 'E': { let q = p; for (let i = 0; i < N; i++) q = this.wordEnd(q, k === 'E'); return { to: q, incl: true }; }
+      case 'b': case 'B': { let q = p; for (let i = 0; i < N; i++) q = this.wordBack(q, k === 'B'); return { to: q, excl: true }; }
+      case 'G': return { to: { y: n ? Math.min(n, L.length) - 1 : L.length - 1, x: -1 }, lw: true };
+      case 'gg': return { to: { y: n ? Math.min(n, L.length) - 1 : 0, x: -1 }, lw: true };
+      case 'H': return { to: { y: this.top, x: -1 }, lw: true };
+      case 'L': return { to: { y: Math.min(L.length - 1, this.top + this.rows - 2), x: -1 }, lw: true };
+      case 'M': return { to: { y: Math.min(L.length - 1, this.top + Math.floor((this.rows - 2) / 2)), x: -1 }, lw: true };
+      case 'n': case 'N': { if (this.search === null) throw new VimErr('E35: Aucune expression régulière précédente'); let q = p; const d = (k === 'n' ? 1 : -1) * this.sdir; for (let i = 0; i < N; i++) q = this.find(this.search, d, q); this.hlOff = false; if (!this.msg) { this.msg = (d > 0 ? '/' : '?') + this.search; } return { to: q, excl: true }; }
+      case '*': case '#': { const l = L[y]; let a = x, b = x; while (a > 0 && /[\wÀ-ÿ]/.test(l[a - 1])) a--; while (b < l.length && /[\wÀ-ÿ]/.test(l[b])) b++; const w = l.slice(a, b); if (!w) throw new VimErr('E348: Aucune chaîne sous le curseur'); this.search = '\\<' + w + '\\>'; this.sdir = k === '*' ? 1 : -1; return { to: this.find(this.search, this.sdir, { y, x: k === '*' ? b - 1 : a }), excl: true }; }
+      case '%': { const l = L[y]; const pairs = { '(': ')', '[': ']', '{': '}' }; let i = x; while (i < l.length && !'()[]{}'.includes(l[i])) i++; if (i >= l.length) return null; const c = l[i]; const open = pairs[c]; const close = open ? null : Object.keys(pairs).find(o => pairs[o] === c); let depth = 0, yy = y, xx = i; const dir = open ? 1 : -1;
+        for (;;) { const ch = L[yy][xx]; if (ch === c) depth++; else if (ch === (open || close)) { depth--; if (!depth) return { to: { y: yy, x: xx }, incl: true }; } xx += dir; while (xx < 0 || xx >= L[yy].length) { yy += dir; if (yy < 0 || yy >= L.length) return null; xx = dir > 0 ? 0 : L[yy].length - 1; if (L[yy].length) break; } } }
+      case '{': case '}': { let yy = y; const d = k === '}' ? 1 : -1; for (let i = 0; i < N; i++) { yy += d; while (yy > 0 && yy < L.length - 1 && L[yy] !== '') yy += d; } yy = Math.max(0, Math.min(L.length - 1, yy)); return { to: { y: yy, x: 0 }, excl: true }; }
+      case '|': return { to: { y, x: Math.min(N - 1, Math.max(0, L[y].length - 1)) }, excl: true };
+    }
+    if (/^[fFtT].$/.test(k)) { const c = k[1], l = L[y]; let xx = x; for (let i = 0; i < N; i++) { xx = k[0] === 'f' || k[0] === 't' ? l.indexOf(c, xx + 1 + (k[0] === 't' && i === 0 ? 1 : 0) - (k[0] === 't' && i === 0 ? 1 : 0)) : l.lastIndexOf(c, xx - 1); if (xx < 0) return null; } if (k[0] === 't') xx--; if (k[0] === 'T') xx++; this.lastF = k; return { to: { y, x: xx }, incl: k[0] === 'f' || k[0] === 't', excl: k[0] === 'F' || k[0] === 'T' }; }
+    return undefined;
+  }
+  applyOp(op, from, to, lw, incl) {
+    const L = this.lines;
+    if (lw) {
+      const a = Math.min(from.y, to.y), b = Math.max(from.y, to.y), n = b - a + 1;
+      const txt = L.slice(a, b + 1).join('\n');
+      if (op === 'y') { this.reg = { t: txt, lw: true }; if (n > 2) this.msg = `${n} lignes copiées`; this.cy = a; return; }
+      if (op === '>' || op === '<') { this.snap(); for (let k = a; k <= b; k++) this.setLine(k, op === '>' ? (L[k] ? '\t' + L[k] : L[k]) : L[k].replace(/^( {1,8}|\t)/, '')); this.cy = a; this.cx = this.firstNb(a); return; }
+      this.snap(); this.reg = { t: txt, lw: true };
+      if (op === 'd') { this.delLines(a, n); this.cy = Math.min(a, this.lines.length - 1); this.cx = this.firstNb(this.cy); if (n > 2) this.msg = `${n} lignes en moins`; return; }
+      if (op === 'c') { const ind = this.opt.ai ? L[a].match(/^\s*/)[0] : ''; this.delLines(a, n); this.insLines(a, [ind]); if (this.lines.length > 1 && this.lines[this.lines.length - 1] === '' && a === this.lines.length - 1 && n === L.length) { } this.cy = a; this.cx = ind.length; return 'ins'; }
+      if (op === '~' || op === 'gu' || op === 'gU') { for (let k = a; k <= b; k++) this.setLine(k, op === 'gu' ? L[k].toLowerCase() : op === 'gU' ? L[k].toUpperCase() : [...L[k]].map(c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()).join('')); return; }
+      return;
+    }
+    let s = from, e = to; if (e.y < s.y || (e.y === s.y && e.x < s.x)) { s = to; e = from; }
+    let ex = incl ? e.x + 1 : e.x;
+    const txt = s.y === e.y ? L[s.y].slice(s.x, ex) : [L[s.y].slice(s.x)].concat(L.slice(s.y + 1, e.y), [L[e.y].slice(0, ex)]).join('\n');
+    if (op === 'y') { this.reg = { t: txt, lw: false }; this.cy = s.y; this.cx = s.x; return; }
+    this.snap();
+    if (op === 'd' || op === 'c') {
+      this.reg = { t: txt, lw: false };
+      const head = L[s.y].slice(0, s.x), tail = L[e.y].slice(ex);
+      this.delLines(s.y + 1, e.y - s.y); this.setLine(s.y, head + tail); this.cy = s.y; this.cx = s.x;
+      if (op === 'c') return 'ins';
+      this.clampX(); return;
+    }
+    if (op === '~' || op === 'gu' || op === 'gU') { for (let y = s.y; y <= e.y; y++) { const l = L[y], a = y === s.y ? s.x : 0, b = y === e.y ? ex : l.length; const mid = l.slice(a, b); this.setLine(y, l.slice(0, a) + (op === 'gu' ? mid.toLowerCase() : op === 'gU' ? mid.toUpperCase() : [...mid].map(c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()).join('')) + l.slice(b)); } this.cy = s.y; this.cx = s.x; return; }
+  }
+  put(after, n) {
+    const r = this.reg; if (!r.t && !r.lw) { this.err('E353: Rien dans le registre "'); return; }
+    this.snap();
+    if (r.lw) { const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(...r.t.split('\n')); const at = after ? this.cy + 1 : this.cy; this.insLines(at, arr); this.cy = at; this.cx = this.firstNb(at); if (arr.length > 2) this.msg = `${arr.length} lignes en plus`; return; }
+    const t = r.t.repeat(n || 1), l = this.line(), at = after && l.length ? this.cx + 1 : this.cx;
+    const parts = t.split('\n');
+    if (parts.length === 1) { this.setLine(this.cy, l.slice(0, at) + t + l.slice(at)); this.cx = at + t.length - 1; return; }
+    const tail = l.slice(at); this.setLine(this.cy, l.slice(0, at) + parts[0]); this.insLines(this.cy + 1, parts.slice(1)); const ly = this.cy + parts.length - 1; this.setLine(ly, this.lines[ly] + tail); this.cx = at;
+  }
+  async normalKey(k) {
+    // préfixes en attente (g, Z, r, f, t, opérateur…)
+    if (this.pend) {
+      const p = this.pend; this.pend = null;
+      if (k === '<Esc>') { this.op = null; this.count = ''; this.opCount = ''; return; }
+      if (p === 'r') { const n = +(this.count || 1); this.count = ''; const l = this.line(); if (this.cx + n > l.length) return; this.snap(); const c = k === '<CR>' ? null : k.length === 1 ? k : null; if (c === null && k !== '<CR>') return; if (k === '<CR>') { this.setLine(this.cy, l.slice(0, this.cx)); this.insLines(this.cy + 1, [l.slice(this.cx + n)]); this.cy++; this.cx = 0; } else { this.setLine(this.cy, l.slice(0, this.cx) + c.repeat(n) + l.slice(this.cx + n)); this.cx += n - 1; } this.dot = ['r', k]; return; }
+      if (p === 'Z') { if (k === 'Z') { if (this.modified) { if (!this.write(null)) return; } this.close(); } else if (k === 'Q') this.close(); this.count = ''; return; }
+      if (p === 'g') { if (k === 'g') return this.doMotion('gg'); if (k === 'u' || k === 'U' || k === '~') { if (this.op) { if (this.op === 'g' + k || (k === '~' && this.op === 'g~')) return this.doMotion('__line'); this.op = null; return; } this.op = k === '~' ? '~' : 'g' + k; this.opCount = this.count; this.count = ''; return; } if (k === 'J') { this.snap(); this.joinLines(this.cy, false); return; } if (k === '_') return this.doMotion('$'); if (k === '<C-g>') { this.info(); return; } this.count = ''; return; }
+      if ('fFtT'.includes(p)) { if (k.length !== 1) { this.op = null; this.count = ''; return; } return this.doMotion(p + k); }
+      if (p.startsWith('obj')) { const op = this.op; this.op = null; this.count = ''; this.opCount = ''; const l = this.line(); if (!/^[wW]$/.test(k) || !l.length) return; const big = k === 'W'; let a = this.cx, b = this.cx; const c = this.cls(l[a], big); while (a > 0 && this.cls(l[a - 1], big) === c) a--; while (b < l.length - 1 && this.cls(l[b + 1], big) === c) b++; if (p === 'obja') { if (b + 1 < l.length && /\s/.test(l[b + 1])) { while (b + 1 < l.length && /\s/.test(l[b + 1])) b++; } else while (a > 0 && /\s/.test(l[a - 1])) a--; } const r = this.applyOp(op, { y: this.cy, x: a }, { y: this.cy, x: b }, false, true); this.dot = [op, p[3], k]; if (r === 'ins') this.startIns('i', this.dot.slice(), 1, true); return; }
+      if (p === '@' || p === 'q' || p === 'm' || p === "'" || p === '`' || p === '"') { this.count = ''; return; }
+    }
+    if (/^[1-9]$/.test(k) || (k === '0' && this.count)) { this.count += k; return; }
+    if (k === '<Esc>') { this.count = ''; this.op = null; this.opCount = ''; return; }
+    if (['g', 'Z', 'r', 'f', 'F', 't', 'T', 'q', '@', 'm', "'", '`', '"'].includes(k) && !(k === 'r' && this.op)) { if (k === 'q' || k === '@') { } this.pend = k; return; }
+    if (this.op) {
+      if ((k === this.op && 'dyc<>'.includes(k)) || (k === '~' && this.op === '~')) return this.doMotion('__line');
+      if (k === 'i' || k === 'a') { this.pend = 'obj' + k; return; }
+      return this.doMotion(k);
+    }
+    const n = this.count ? +this.count : 0; const N = n || 1;
+    const l = this.line();
+    const ins = (mode, cnt) => { this.count = ''; this.startIns(mode, [k], cnt); };
+    switch (k) {
+      case 'i': case '<Insert>': ins('i', N); return;
+      case 'a': if (l.length) this.cx++; ins('i', N); return;
+      case 'I': this.cx = this.firstNb(this.cy); if (!l.trim()) this.cx = l.length; ins('i', N); return;
+      case 'A': this.cx = l.length; ins('i', N); return;
+      case 'o': case 'O': { this.snap(); const ind = this.opt.ai ? l.match(/^\s*/)[0] : ''; const at = k === 'o' ? this.cy + 1 : this.cy; this.insLines(at, [ind]); this.cy = at; this.cx = ind.length; this.count = ''; this.startIns('i', [k], 1, true); return; }
+      case 'R': this.count = ''; this.startIns('R', [k]); return;
+      case 'x': case '<Del>': if (!l.length) { this.count = ''; return; } this.snap(); this.reg = { t: l.slice(this.cx, this.cx + N), lw: false }; this.setLine(this.cy, l.slice(0, this.cx) + l.slice(this.cx + N)); this.clampX(); this.dot = [...(this.count ? this.count : ''), k]; this.count = ''; return;
+      case 'X': if (!this.cx) { this.count = ''; return; } { this.snap(); const a = Math.max(0, this.cx - N); this.reg = { t: l.slice(a, this.cx), lw: false }; this.setLine(this.cy, l.slice(0, a) + l.slice(this.cx)); this.cx = a; this.dot = ['X']; this.count = ''; return; }
+      case 's': this.snap(); if (l.length) this.setLine(this.cy, l.slice(0, this.cx) + l.slice(this.cx + N)); this.count = ''; this.startIns('i', [k], 1, true); return;
+      case 'S': case 'C': case 'D': case 'Y': { this.count = ''; if (k === 'Y') return this.applyOp('y', { y: this.cy, x: 0 }, { y: Math.min(this.lines.length - 1, this.cy + N - 1), x: 0 }, true); if (k === 'S') { const r = this.applyOp('c', { y: this.cy, x: 0 }, { y: Math.min(this.lines.length - 1, this.cy + N - 1), x: 0 }, true); if (r === 'ins') this.startIns('i', ['S'], 1, true); return; } this.snap(); this.reg = { t: l.slice(this.cx), lw: false }; this.setLine(this.cy, l.slice(0, this.cx)); if (k === 'C') { this.startIns('i', ['C'], 1, true); return; } this.clampX(); this.dot = ['D']; return; }
+      case 'p': case 'P': this.count = ''; this.put(k === 'p', N); this.dot = [k]; return;
+      case 'J': { this.count = ''; this.snap(); for (let i = 0; i < Math.max(1, N - 1); i++) this.joinLines(this.cy, true); this.dot = ['J']; return; }
+      case '~': { this.count = ''; if (!l.length) return; this.snap(); const seg = l.slice(this.cx, this.cx + N); this.setLine(this.cy, l.slice(0, this.cx) + [...seg].map(c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()).join('') + l.slice(this.cx + N)); this.cx = Math.min(l.length - 1, this.cx + N); this.dot = ['~']; return; }
+      case 'u': this.count = ''; for (let i = 0; i < N; i++) this.doUndo(); return;
+      case '<C-r>': this.count = ''; for (let i = 0; i < N; i++) this.doRedo(); return;
+      case 'U': this.count = ''; return this.doUndo();
+      case '.': { this.count = ''; if (!this.dot) return; const keys = this.dot.slice(); for (const t of keys) { if (this.mode === 'i' || this.mode === 'R') this.keyIns(t); else await this.normalKey(t); } if (this.mode === 'i' || this.mode === 'R') this.keyIns('<Esc>'); this.dot = keys; return; }
+      case ':': this.mode = 'c'; this.cmdType = ':'; this.cmd = this.count ? '.,.+' + (N - 1) : ''; this.count = ''; return;
+      case '/': case '?': this.mode = 'c'; this.cmdType = k; this.cmd = ''; this.count = ''; return;
+      case '<C-g>': this.count = ''; this.info(); return;
+      case '<C-l>': this.count = ''; return;
+      case '<C-f>': case '<PageDown>': this.cy = Math.min(this.lines.length - 1, this.cy + (this.rows - 3) * N); this.top = Math.min(this.cy, this.top + (this.rows - 3) * N); this.cx = this.firstNb(this.cy); this.count = ''; return;
+      case '<C-b>': case '<PageUp>': this.cy = Math.max(0, this.cy - (this.rows - 3) * N); this.top = Math.max(0, this.top - (this.rows - 3) * N); this.cx = this.firstNb(this.cy); this.count = ''; return;
+      case '<C-d>': case '<C-u>': { const h = Math.floor((this.rows - 1) / 2); this.cy = Math.max(0, Math.min(this.lines.length - 1, this.cy + (k === '<C-d>' ? h : -h))); this.top = Math.max(0, this.top + (k === '<C-d>' ? h : -h)); this.cx = this.firstNb(this.cy); this.count = ''; return; }
+      case 'd': case 'y': case 'c': case '<': case '>': this.op = k; this.opCount = this.count; this.count = ''; return;
+      case 'v': case 'V': this.count = ''; this.msg = "Le mode visuel n'est pas simulé : utilisez dd, yy, :1,5d…"; return;
+    }
+    return this.doMotion(k);
+  }
+  doMotion(k) {
+    const n = (this.opCount ? +this.opCount : 1) * (this.count ? +this.count : 1); const has = !!(this.opCount || this.count);
+    const op = this.op; this.op = null; this.count = ''; this.opCount = '';
+    const p = { y: this.cy, x: this.cx };
+    if (k === '__line') { const r = this.applyOp(op, p, { y: Math.min(this.lines.length - 1, this.cy + n - 1), x: 0 }, true); this.dot = [...(has ? String(n) : ''), op, op === '~' ? '~' : op[op.length - 1]]; if (r === 'ins') this.startIns('i', this.dot.slice(), 1, true); return; }
+    let mk = k;
+    if (op === 'c' && (k === 'w' || k === 'W')) { const l = this.lines[this.cy]; if (l.length && this.cls(l[this.cx], k === 'W')) mk = k === 'w' ? 'e' : 'E'; else if (!l.length) mk = 'l'; }
+    if (op && k === '/' ) { this.pendOp = op; this.mode = 'c'; this.cmdType = '/'; this.cmd = ''; return; }
+    const m = this.motion(mk, has ? n : 0, p);
+    if (m === undefined) { return; }
+    if (m === null) return;
+    if (!op) {
+      this.cy = m.to.y;
+      if (m.to.x === -2) { this.cx = this.want; this.clampX(); }
+      else if (m.to.x === -1) this.cx = this.firstNb(this.cy);
+      else { this.cx = m.to.x; this.clampX(); }
+      if (m.to.x !== -2) this.want = m.eol ? Infinity : this.cx;
+      return;
+    }
+    const lw = !!m.lw, incl = !!m.incl || mk === 'e' || mk === 'E';
+    const to = m.to.x < 0 ? { y: m.to.y, x: 0 } : m.to;
+    const r = this.applyOp(op, p, to, lw, incl);
+    this.dot = [...(has ? String(n) : ''), op, ...(/^[fFtT]./.test(k) ? [k[0], k[1]] : k === 'gg' ? ['g', 'g'] : [k])];
+    if (r === 'ins') this.startIns('i', this.dot.slice(), 1, true);
+  }
+  /* ---------- affichage */
+  render(rows, cols) {
+    this.rows = rows; this.cols = cols;
+    const nw = this.opt.number ? Math.max(3, String(this.lines.length).length) + 1 : 0;
+    const W = Math.max(10, cols - nw);
+    const disp = (l) => { let s = '', map = []; for (const c of l) { map.push(s.length); if (c === '\t') { const n = this.opt.ts - (s.length % this.opt.ts); s += ' '.repeat(n); } else s += c; } map.push(s.length); return { s, map }; };
+    const height = (y) => Math.max(1, Math.ceil(disp(this.lines[y]).s.length / W));
+    // défilement : garder le curseur visible
+    const avail = rows - 1;
+    if (this.cy < this.top) this.top = this.cy;
+    for (;;) { let h = 0; for (let y = this.top; y <= this.cy; y++) h += height(y); if (h <= avail || this.top >= this.cy) break; this.top++; }
+    const out = []; let cur = null;
+    const hl = this.opt.hls && !this.hlOff && this.search !== null ? (() => { try { return this.vre(this.search, 'g'); } catch (e) { return null; } })() : null;
+    for (let y = this.top; y < this.lines.length && out.length < avail; y++) {
+      const { s, map } = disp(this.lines[y]);
+      const marks = new Set(); if (hl) { hl.lastIndex = 0; let m; while ((m = hl.exec(this.lines[y])) !== null) { for (let i = m.index; i < m.index + m[0].length; i++) for (let j = map[i]; j < map[i + 1]; j++) marks.add(j); if (!m[0]) hl.lastIndex++; } }
+      const parts = []; for (let i = 0; i < Math.max(1, Math.ceil(s.length / W)); i++) parts.push(i * W);
+      for (const [pi, off] of parts.entries()) {
+        if (out.length >= avail) break;
+        const seg = s.slice(off, off + W);
+        out.push({ num: nw ? (pi === 0 ? pad(y + 1, nw - 1) + ' ' : ' '.repeat(nw)) : '', text: seg, hl: [...marks].filter(j => j >= off && j < off + W).map(j => j - off) });
+        if (y === this.cy) {
+          const L = this.lines[y].length; let dx;
+          if (this.mode === 'i' || this.mode === 'R') dx = map[Math.min(this.cx, L)]; else dx = L ? map[Math.min(this.cx, L - 1)] + (this.lines[y][Math.min(this.cx, L - 1)] === '\t' ? (map[Math.min(this.cx, L - 1) + 1] - map[Math.min(this.cx, L - 1)] - 1) : 0) : 0;
+          if (dx >= off && (dx < off + W || pi === parts.length - 1)) cur = { r: out.length - 1, c: nw + Math.min(dx - off, W - 1) };
+        }
+      }
+    }
+    while (out.length < avail) out.push({ tilde: true, text: '~' });
+    // dernière ligne
+    let status = '', err = false;
+    if (this.more) {
+      const tail = this.more.lines.concat(this.more.fin ? [''] : [], ['Appuyez sur ENTRÉE ou tapez une commande pour continuer']).slice(-rows);
+      const lines = out.slice(0, rows - tail.length).concat(tail.map(t => ({ text: t, more: true })));
+      return { lines, status: '', ruler: '', cursor: { r: lines.length - 1, c: tail[tail.length - 1].length }, more: true };
+    }
+    if (this.mode === 'c') { status = this.cmdType + this.cmd; cur = { r: rows - 1, c: status.length }; }
+    else if (this.mode === 'i') status = '-- INSERTION --'; else if (this.mode === 'R') status = '-- REMPLACEMENT --';
+    else { status = this.msg; err = this.msgErr; }
+    if (this.mode !== 'c' && this.msg && (this.mode === 'i' || this.mode === 'R') && this.msgErr) { status = this.msg; err = true; }
+    let ruler = '';
+    if (this.opt.ruler && this.mode !== 'c') {
+      const L = this.lines[this.cy]; const col = L.length ? (this.mode === 'n' ? Math.min(this.cx, L.length - 1) : this.cx) + 1 : 0;
+      const d = disp(L.slice(0, Math.max(0, col - 1))).s.length + 1;
+      const colStr = !L.length ? '0-1' : (d !== col ? `${col}-${d}` : String(col));
+      const tot = this.lines.length, vis = out.filter(o => !o.tilde).length;
+      const where = this.top === 0 && this.top + vis >= tot ? 'Tout' : this.top === 0 ? 'Haut' : this.top + vis >= tot ? 'Bas' : Math.round(100 * this.top / Math.max(1, tot - vis)) + '%';
+      ruler = padr(`${this.cy + 1},${colStr}`, 14) + where;
+    }
+    return { lines: out, status, err, ruler, cursor: cur || { r: 0, c: nw } };
+  }
+}
+class VimErr extends Error { }
+
 const CMDS = {
   async ls(ctx, sh) {
     const { o, a } = opts(ctx, 'alRdi1trSAhFsUnc', { all: 'a', color: {}, 'almost-all': 'A', recursive: 'R', directory: 'd', inode: 'i', 'human-readable': 'h' });
@@ -1461,7 +2167,7 @@ const CMDS = {
       if (!entries.length) return '';
       if (o.l || o.n) {
         const rows = entries.map(e => {
-          const n = e.n; const sz = n.t === 'c' ? n.maj : (o.h ? human(fsize(n)) : String(fsize(n)));
+          const n = e.n; const sz = n.t === 'c' || n.t === 'b' ? n.maj : (o.h ? human(fsize(n)) : String(fsize(n)));
           let name = color ? colorName(sh, e.name, n, e.path) : e.name;
           if (n.t === 'l') name += ' -> ' + n.tgt;
           return [o.i ? String(n.ino) : null, modeStr(n), String(nlink(n)), o.n ? String(UIDS[n.uid] ?? 1000) : n.uid, o.n ? String(GROUPS.find(g => g[0] === n.gid)?.[1] ?? UIDS[n.gid] ?? 0) : n.gid, sz, lsDate(n.mt), name];
@@ -1482,12 +2188,12 @@ const CMDS = {
     if (o.r) sortedDirs.reverse();
     let first = !out;
     const listDir = (p, n) => {
-      if (!sh.can(n, 4)) { ctx.err(`ls: impossible d'ouvrir le répertoire '${p}': Permission non accordée\n`); st = 2; return; }
+      if (!sh.can(n, 4)) { ctx.out(out); out = ''; ctx.err(`ls: impossible d'ouvrir le répertoire '${p}': Permission non accordée\n`); st = 2; first = false; return; }
       const base = p.endsWith('/') ? p : p + '/';
       let ents = Object.entries(n.kids).filter(([k]) => o.a || o.A || k[0] !== '.').map(([k, v]) => ({ name: k, n: v, path: base + k }));
-      if (o.a) ents.push({ name: '.', n, path: p }, { name: '..', n: n, path: base + '..' });
+      if (o.a) { let up = n; try { up = sh.stat(base + '..'); } catch (e) { } ents.push({ name: '.', n, path: p }, { name: '..', n: up, path: base + '..' }); }
       sortL(ents);
-      if (multi) out += (first ? '' : '\n') + p + ' :\n';
+      if (multi) out += (first ? '' : '\n') + p + ':\n';
       first = false;
       out += render(ents, true);
       if (o.R) for (const e of ents) if (e.n.t === 'd' && e.name !== '.' && e.name !== '..') listDir(base + e.name, e.n);
@@ -1635,18 +2341,29 @@ const CMDS = {
     const { o, a } = opts(ctx, 'sfvn', { symbolic: 's', force: 'f', verbose: 'v' });
     if (o.help) return help(ctx, 'ln');
     if (!a.length) { ctx.err('ln: opérande de fichier manquant\n'); return 1; }
-    let target = a[0], name = a[1];
-    if (!name) name = target.replace(/\/+$/, '').split('/').pop();
-    try { const dn = sh.stat(name); if (dn.t === 'd' && a.length > 1) name = name.replace(/\/$/, '') + '/' + target.replace(/\/+$/, '').split('/').pop(); } catch (e) { }
-    const r = sh.walk(name, false);
-    if (r.node) { if (!o.f) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': Le fichier existe\n`); return 1; } delete r.parent.kids[r.name]; }
-    if (!sh.can(r.parent, 2)) { ctx.err(`ln: impossible de créer le lien '${name}': Permission non accordée\n`); return 1; }
-    if (o.s) { r.parent.kids[r.name] = node('l', { tgt: target }); if (o.v) ctx.out(`'${name}' -> '${target}'\n`); return 0; }
-    let tn; try { tn = sh.stat(target); } catch (e) { ctx.err(`ln: impossible d'accéder à '${target}': ${e.message}\n`); return 1; }
-    if (tn.t === 'd') { ctx.err(`ln: ${target} : lien physique non permis pour un répertoire\n`); return 1; }
-    tn.n = (tn.n || 1) + 1; r.parent.kids[r.name] = tn;
-    if (o.v) ctx.out(`'${name}' => '${target}'\n`);
-    return 0;
+    const isDir = p => { try { return sh.stat(p).t === 'd'; } catch (e) { return false; } };
+    let pairs;
+    if (a.length > 2) {
+      const dest = a[a.length - 1];
+      if (!isDir(dest)) { ctx.err(`ln: la cible '${dest}' n'est pas un répertoire\n`); return 1; }
+      pairs = a.slice(0, -1).map(t => [t, dest.replace(/\/+$/, '') + '/' + t.replace(/\/+$/, '').split('/').pop()]);
+    } else {
+      let name = a[1] || a[0].replace(/\/+$/, '').split('/').pop();
+      if (a.length > 1 && isDir(name)) name = name.replace(/\/$/, '') + '/' + a[0].replace(/\/+$/, '').split('/').pop();
+      pairs = [[a[0], name]];
+    }
+    let st = 0;
+    for (const [target, name] of pairs) {
+      const r = sh.walk(name, false);
+      if (r.node) { if (!o.f) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': Le fichier existe\n`); st = 1; continue; } delete r.parent.kids[r.name]; }
+      if (!r.parent || !sh.can(r.parent, 2)) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': ${r.parent ? 'Permission non accordée' : 'Aucun fichier ou dossier de ce type'}\n`); st = 1; continue; }
+      if (o.s) { r.parent.kids[r.name] = node('l', { tgt: target }); if (o.v) ctx.out(`'${name}' -> '${target}'\n`); continue; }
+      let tn; try { tn = sh.stat(target); } catch (e) { ctx.err(`ln: impossible d'accéder à '${target}': ${e.message}\n`); st = 1; continue; }
+      if (tn.t === 'd') { ctx.err(`ln: ${target} : lien physique non permis pour un répertoire\n`); st = 1; continue; }
+      tn.n = (tn.n || 1) + 1; r.parent.kids[r.name] = tn;
+      if (o.v) ctx.out(`'${name}' => '${target}'\n`);
+    }
+    return st;
   },
   async cat(ctx, sh) {
     const { o, a } = opts(ctx, 'nbsAETv', { number: 'n', 'number-nonblank': 'b' });
@@ -1669,7 +2386,7 @@ const CMDS = {
     }
     return st;
   },
-  async more(ctx, sh) { return await CMDS.cat(Object.assign(ctx, { argv: ['cat'].concat(ctx.argv.slice(1).filter(x => !x.startsWith('-') && !x.startsWith('+'))) }), sh); },
+  async more(ctx, sh) { { const ds = ctx.argv.slice(1).filter(x => !x.startsWith('-') && (() => { try { return sh.stat(x).t === 'd'; } catch (e) { return false; } })()); if (ds.length) { for (const d of ds) ctx.out(`\n*** ${d} : répertoire ***\n\n`); ctx.argv = ctx.argv.filter(x => !ds.includes(x)); if (ctx.argv.length < 2) return 0; } } return await CMDS.cat(Object.assign(ctx, { argv: ['cat'].concat(ctx.argv.slice(1).filter(x => !x.startsWith('-') && !x.startsWith('+'))) }), sh); },
   async less(ctx, sh) { return await CMDS.more(ctx, sh); },
   async head(ctx, sh) { return headTail(ctx, sh, true); },
   async tail(ctx, sh) { return headTail(ctx, sh, false); },
@@ -1711,12 +2428,12 @@ const CMDS = {
     let st = 1, err = false;
     const addFile = (p) => {
       let n; try { n = sh.stat(p); } catch (e) { if (!o.s) ctx.err(`grep: ${p}: ${e.message}\n`); err = true; return; }
-      if (n.t === 'd') { if (o.r || o.R) { for (const k of Object.keys(n.kids).sort(cmpName)) addFile(p.replace(/\/$/, '') + '/' + k); } else { if (!o.s) ctx.err(`grep: ${p} : est un dossier\n`); } return; }
+      if (n.t === 'd') { if (o.r || o.R) { for (const k of Object.keys(n.kids).sort(cmpName)) addFile(p.replace(/\/$/, '') + '/' + k); } else { files.push({ dir: p }); } return; }
       files.push(p);
     };
     if (!operands.length && (o.r || o.R)) operands.push('.');
     for (const p of operands) addFile(p);
-    const showName = o.H || (!o.h && (operands.length > 1 || o.r || o.R || files.length > 1 && operands.some(p => { try { return sh.stat(p).t === 'd'; } catch (e) { return false; } })));
+    const showName = o.H || (!o.h && (operands.length > 1 || o.r || o.R || files.filter(f => !f.dir).length > 1 && operands.some(p => { try { return sh.stat(p).t === 'd'; } catch (e) { return false; } })));
     const process = (text, name) => {
       let cnt = 0;
       for (const [i, l] of lines(text).entries()) {
@@ -1733,7 +2450,7 @@ const CMDS = {
       if (o.L && !cnt) ctx.out(name + '\n');
     };
     if (!operands.length) process(await ctx.readAll(), '(entrée standard)');
-    for (const f of files) { let t; try { t = sh.readFile(f); } catch (e) { if (!o.s) ctx.err(`grep: ${f}: ${e.message}\n`); err = true; continue; } process(t, f); }
+    for (const f of files) { if (f.dir) { if (!o.s) ctx.err(`grep: ${f.dir}: est un dossier\n`); continue; } let t; try { t = sh.readFile(f); } catch (e) { if (!o.s) ctx.err(`grep: ${f}: ${e.message}\n`); err = true; continue; } process(t, f); }
     return err && st ? 2 : st;
   },
   async find(ctx, sh) { return findCmd(ctx, sh); },
@@ -1803,20 +2520,30 @@ const CMDS = {
     let d = new Date();
     const di = a.indexOf('-d'); if (di >= 0 && a[di + 1]) { const t = new Date(a[di + 1]); if (!isNaN(t)) d = t; else { ctx.err(`date: date incorrecte « ${a[di + 1]} »\n`); return 1; } }
     if (a.some(x => /^\d{8,}/.test(x) || x === '-s')) { ctx.err('date: impossible de régler la date: Opération non permise\n'); return 1; }
+    { const bad = a.filter((x, i) => !x.startsWith('+') && !x.startsWith('-') && !(i > 0 && ['-d', '--date'].includes(a[i - 1]))); if (bad.length) { ctx.err(`date: date incorrecte « ${bad[0]} »\n`); return 1; } }
     ctx.out((fmt ? fmtDate(fmt.slice(1), d) : fmtDate('%a %e %b %Y %T %Z', d)) + '\n'); return 0;
   },
   async cal(ctx, sh) {
     const a = ctx.argv.slice(1).filter(x => !x.startsWith('-')); const now = new Date();
+    // comme le vrai cal : calendrier julien jusqu'au 2 septembre 1752, grégorien à partir du 14
+    const jdn = (y, m, d) => { const a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3; const greg = y > 1752 || (y === 1752 && (m > 9 || (m === 9 && d >= 14))); return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) + (greg ? -Math.floor(yy / 100) + Math.floor(yy / 400) - 32045 : -32083); };
+    const dow = (y, m, d) => (jdn(y, m, d) + 1) % 7; // 0 = dimanche
+    const dayList = (y, m) => { // m : 0..11
+      if (y === 1752 && m === 8) return [1, 2].concat(Array.from({ length: 17 }, (_, i) => i + 14));
+      const leap = y < 1752 ? y % 4 === 0 : (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      const n = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m];
+      return Array.from({ length: n }, (_, i) => i + 1);
+    };
     const month = (y, m) => {
-      const first = new Date(y, m, 1); const days = new Date(y, m + 1, 0).getDate();
+      const days = dayList(y, m);
       const title = `${MOISL[m]} ${y}`; const L = [];
       L.push(' '.repeat(Math.max(0, Math.floor((20 - title.length) / 2))) + title);
       L.push('lu ma me je ve sa di');
-      let row = '   '.repeat((first.getDay() + 6) % 7);
-      for (let dd = 1; dd <= days; dd++) {
+      let row = '   '.repeat((dow(y, m + 1, 1) + 6) % 7);
+      for (const dd of days) {
         const isToday = y === now.getFullYear() && m === now.getMonth() && dd === now.getDate() && ctx.tty;
         row += (isToday ? '\x1b[7m' + pad(dd, 2) + '\x1b[0m' : pad(dd, 2)) + ' ';
-        if ((new Date(y, m, dd).getDay()) === 0) { L.push(row.trimEnd()); row = ''; }
+        if (dow(y, m + 1, dd) === 0) { L.push(row.trimEnd()); row = ''; }
       }
       if (row) L.push(row.trimEnd());
       while (L.length < 8) L.push('');
@@ -1833,14 +2560,15 @@ const CMDS = {
     ctx.out(month(y, m).join('\n').replace(/\n+$/, '') + '\n'); return 0;
   },
   async who(ctx, sh) {
-    const a = ctx.argv.slice(1); const H = a.includes('-H'), q = a.includes('-q'), me = a.includes('am') || a.includes('-m');
+    const a = ctx.argv.slice(1); const H = a.some(x => /^-\w*H/.test(x)), q = a.some(x => /^-\w*q/.test(x)), me = a.includes('am') || a.includes('-m');
     const d = new Date(sh.t0 - 60000); const dt = `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())} ${z2(d.getHours())}:${z2(d.getMinutes())}`;
     const d2 = new Date(sh.t0 - 3 * 3600e3); const dt2 = `${d2.getFullYear()}-${z2(d2.getMonth() + 1)}-${z2(d2.getDate())} ${z2(d2.getHours())}:${z2(d2.getMinutes())}`;
-    let rows = [[USER, 'pts/0', dt, '(10.0.0.42)'], ['paul', 'pts/1', dt2, '(10.0.0.57)']];
+    let rows = [[USER, 'pts/0', dt, '(10.0.0.42)', '  .  ', 2140], ['paul', 'pts/1', dt2, '(10.0.0.57)', '01:02', 1890]];
+    const u = a.some(x => /^-\w*u/.test(x));
     if (q) { ctx.out(`${USER} paul\n# utilisateurs=2\n`); return 0; }
     if (me) rows = rows.slice(0, 1);
-    if (H) ctx.out('NOM      LIGNE        HEURE            COMMENTAIRE\n');
-    for (const r of rows) ctx.out(`${padr(r[0], 8)} ${padr(r[1], 12)} ${r[2]} ${r[3]}\n`);
+    if (H) ctx.out(u ? 'NOM      LIGNE        HEURE            INACTIF     PID COMMENTAIRE\n' : 'NOM      LIGNE        HEURE            COMMENTAIRE\n');
+    for (const r of rows) ctx.out(`${padr(r[0], 8)} ${padr(r[1], 12)} ${r[2]}${u ? ' ' + padr(r[4], 6) + ' ' + pad(r[5], 10) : ''} ${r[3]}\n`);
     return 0;
   },
   async w(ctx, sh) { ctx.out(` ${fmtDate('%T', new Date())} up 3 days,  2 users,  load average: 0,02, 0,04, 0,00\nUTIL.    TTY      DE               LOGIN@   IDLE   JCPU   PCPU QUOI\nstagiair pts/0    10.0.0.42        ${fmtDate('%H:%M', new Date(sh.t0))}    0.00s  0.05s  0.00s w\npaul     pts/1    10.0.0.57        ${fmtDate('%H:%M', new Date(sh.t0 - 3 * 3600e3))}    1:02m  0.02s  0.02s -bash\n`); return 0; },
@@ -1859,12 +2587,18 @@ const CMDS = {
   async hostname(ctx) { ctx.out(ctx.argv.includes('-I') ? '10.0.0.10\n' : HOST + '\n'); return 0; },
   async uname(ctx) { const a = ctx.argv.slice(1).join(''); if (a.includes('a')) ctx.out(`Linux ${HOST} 6.12.48+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.48-1 x86_64 GNU/Linux\n`); else if (a.includes('r')) ctx.out('6.12.48+deb13-amd64\n'); else if (a.includes('n')) ctx.out(HOST + '\n'); else ctx.out('Linux\n'); return 0; },
   async passwd(ctx, sh) {
-    if (ctx.argv.includes('-S')) { const d = new Date(sh.t0 - 40 * 864e5); ctx.out(`${USER} P ${fmtDate('%Y-%m-%d', d)} 0 99999 7 -1\n`); return 0; }
+    if (ctx.argv.includes('-S')) { const d = new Date(sh.pwDate || sh.t0 - 40 * 864e5); ctx.out(`${USER} P ${fmtDate('%Y-%m-%d', d)} 0 99999 7 -1\n`); return 0; }
     if (ctx.argv.slice(1).some(x => !x.startsWith('-') && x !== USER)) { ctx.err('passwd: Vous ne pouvez pas afficher ou modifier les informations du mot de passe pour ce compte.\n'); return 1; }
-    ctx.out(`Changement du mot de passe pour ${USER}.\n`); ctx.err('Mot de passe actuel : ');
-    const l = await sh.waitInput(); ctx.err('\n');
-    if (l === null) return 1;
-    ctx.err("passwd : (simulation) le mot de passe n'est pas modifiable ici. Faites-le sur le serveur de l'école.\n"); return 1;
+    ctx.out(`Changement du mot de passe pour ${USER}.\n`);
+    const ask = async (q) => { ctx.out(q); sh.noEcho = true; try { return await sh.waitInput(); } finally { sh.noEcho = false; ctx.out('\n'); } };
+    const fail = (m) => { ctx.err((m ? m + '\n' : '') + "passwd : Erreur de manipulation du jeton d'authentification\npasswd : mot de passe inchangé\n"); return 10; };
+    const cur = await ask('Mot de passe actuel : '); if (cur === null) return fail('');
+    if (sh.pw && cur !== sh.pw) { ctx.err("passwd : Erreur d'authentification\npasswd : mot de passe inchangé\n"); return 10; }
+    const n1 = await ask('Nouveau mot de passe : '); if (n1 === null || n1 === '') return fail("Aucun mot de passe n'a été fourni.");
+    const n2 = await ask('Retapez le nouveau mot de passe : '); if (n2 === null) return fail('');
+    if (n1 !== n2) return fail('Les mots de passe ne correspondent pas.');
+    sh.pw = n1; sh.pwDate = Date.now();
+    ctx.out('passwd : mot de passe mis à jour avec succès\n'); return 0;
   },
   async env(ctx, sh) {
     const rest = ctx.argv.slice(1);
@@ -1960,21 +2694,42 @@ const CMDS = {
   },
   async ps(ctx, sh) {
     sh.reapJobs(() => { });
-    const a = ctx.argv.slice(1).join(' ');
-    const f = /-\w*f/.test(a) || /\bu\b/.test(a), all = /-\w*[eA]/.test(a) || /\bax|aux\b/.test(a);
+    const argv = ctx.argv.slice(1), a = argv.join(' ');
+    const bsd = argv.some(x => /^[a-z]+$/.test(x) && /[aux]/.test(x));
+    const f = argv.some(x => /^-\w*f/.test(x)), all = argv.some(x => /^-\w*[eA]/.test(x)) || (bsd && /a/.test(argv.find(x => /^[a-z]+$/.test(x)) || '') && /x/.test(argv.find(x => /^[a-z]+$/.test(x)) || ''));
     const uidFilter = (a.match(/-u\s*(\S+)/) || [])[1];
     const t = fmtDate('%H:%M', new Date(sh.t0));
+    // [user, pid, ppid, tty, time, cmd, comm, stat, vsz, rss]
     let rows = [];
-    if (all) rows.push(['root', 1, 0, '?', '00:00:02', '/sbin/init'], ['root', 2, 0, '?', '00:00:00', '[kthreadd]'], ['root', 412, 1, '?', '00:00:00', '/usr/lib/systemd/systemd-journald'], ['root', 655, 1, '?', '00:00:00', '/usr/sbin/cron -f'], ['root', 812, 1, '?', '00:00:00', 'sshd: /usr/sbin/sshd -D [listener]'], ['root', 2140, 812, '?', '00:00:00', 'sshd-session: stagiaire [priv]'], ['paul', 1905, 1900, 'pts/1', '00:00:00', '-bash']);
-    rows.push([USER, 2150, 2140, '?', '00:00:00', 'sshd-session: stagiaire@pts/0'].map((x, i) => x), [USER, 2154, 2150, 'pts/0', '00:00:00', '-bash']);
-    if (!all) rows = rows.filter(r => r[3] === 'pts/0');
-    for (const [k, sc] of sh.scopes.entries()) rows.push([USER, 2160 + k, k ? 2160 + k - 1 : 2154, 'pts/0', '00:00:00', 'bash']);
+    if (all) rows.push(
+      ['root', 1, 0, '?', '00:00:02', '/sbin/init', 'systemd', 'Ss', 24508, 13372], ['root', 2, 0, '?', '00:00:00', '[kthreadd]', 'kthreadd', 'S', 0, 0],
+      ['root', 18, 2, '?', '00:00:00', '[rcu_preempt]', 'rcu_preempt', 'I', 0, 0], ['root', 19, 2, '?', '00:00:00', '[migration/0]', 'migration/0', 'S', 0, 0],
+      ['root', 412, 1, '?', '00:00:00', '/usr/lib/systemd/systemd-journald', 'systemd-journald', 'Ss', 49680, 16432], ['root', 455, 1, '?', '00:00:00', '/usr/lib/systemd/systemd-udevd', 'systemd-udevd', 'Ss', 28396, 7612],
+      ['systemd-timesync', 598, 1, '?', '00:00:00', '/usr/lib/systemd/systemd-timesyncd', 'systemd-timesyncd', 'Ssl', 90880, 7056], ['messagebus', 612, 1, '?', '00:00:00', '/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only', 'dbus-daemon', 'Ss', 9056, 4864],
+      ['root', 615, 1, '?', '00:00:00', '/usr/lib/systemd/systemd-logind', 'systemd-logind', 'Ss', 25536, 7936], ['root', 640, 1, '?', '00:00:00', '/usr/sbin/rsyslogd -n -iNONE', 'rsyslogd', 'Ssl', 222112, 5248],
+      ['root', 655, 1, '?', '00:00:00', '/usr/sbin/cron -f', 'cron', 'Ss', 6692, 2688], ['root', 700, 1, 'tty1', '00:00:00', '/sbin/agetty -o -- \\u --noreset --noclear - linux', 'agetty', 'Ss+', 5880, 1920],
+      ['root', 812, 1, '?', '00:00:00', 'sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups', 'sshd', 'Ss', 11788, 7424],
+      ['root', 1890, 812, '?', '00:00:00', 'sshd-session: paul [priv]', 'sshd-session', 'Ss', 17676, 11008], ['paul', 1900, 1890, '?', '00:00:00', 'sshd-session: paul@pts/1', 'sshd-session', 'S', 17936, 6784],
+      ['paul', 1905, 1900, 'pts/1', '00:00:00', '-bash', 'bash', 'Ss+', 7980, 4864],
+      ['root', 2140, 812, '?', '00:00:00', 'sshd-session: stagiaire [priv]', 'sshd-session', 'Ss', 17676, 11136], [USER, 2144, 1, '?', '00:00:00', '/usr/lib/systemd/systemd --user', 'systemd', 'Ss', 19140, 10880], [USER, 2145, 2144, '?', '00:00:00', '(sd-pam)', '(sd-pam)', 'S', 21148, 3680],
+      [USER, 2150, 2140, '?', '00:00:00', 'sshd-session: stagiaire@pts/0', 'sshd-session', 'S', 17936, 6912]);
+    rows.push([USER, 2154, 2150, 'pts/0', '00:00:00', '-bash', 'bash', 'Ss', 8112, 5120]);
+    for (const [k, sc] of sh.scopes.entries()) rows.push([USER, 2160 + k, k ? 2160 + k - 1 : 2154, 'pts/0', '00:00:00', 'bash', 'bash', 'S', 8112, 5120]);
     const parentPid = sh.scopes.length ? 2160 + sh.scopes.length - 1 : 2154;
-    for (const j of sh.jobs) rows.push([USER, j.pid, parentPid, 'pts/0', '00:00:00', j.cmd.replace(/ &$/, '')]);
-    rows.push([USER, sh.nextPid + 40, parentPid, 'pts/0', '00:00:00', 'ps ' + a]);
+    for (const j of sh.jobs) { const c = j.cmd.replace(/ &$/, ''); rows.push([USER, j.pid, parentPid, 'pts/0', '00:00:00', c, c.split(' ')[0].split('/').pop(), j.state === 'Stoppé' ? 'T' : 'S', 5480, 1792]); }
+    rows.push([USER, sh.nextPid + 40, parentPid, 'pts/0', '00:00:00', 'ps ' + a, 'ps', 'R+', 11084, 4480]);
+    if (!all && !bsd) rows = rows.filter(r => r[3] === 'pts/0');
+    if (bsd && !all) rows = rows.filter(r => r[0] === USER);
     if (uidFilter) rows = rows.filter(r => r[0] === uidFilter || String(UIDS[r[0]]) === uidFilter);
-    if (f) { ctx.out('UID          PID    PPID  C STIME TTY          TIME CMD\n'); for (const r of rows) ctx.out(`${padr(r[0], 8)} ${pad(r[1], 7)} ${pad(r[2], 7)}  0 ${t} ${padr(r[3], 8)} ${r[4]} ${r[5]}\n`); }
-    else { ctx.out('    PID TTY          TIME CMD\n'); for (const r of rows) ctx.out(`${pad(r[1], 7)} ${padr(r[3], 8)} ${r[4]} ${r[5].replace(/^-?(\S*\/)?/, '').split(' ')[0].replace(/^bash$/, 'bash')}\n`); }
+    const un = u => u.length > 8 ? u.slice(0, 7) + '+' : u;
+    if (bsd && /u/.test(argv.find(x => /^[a-z]+$/.test(x)) || '')) {
+      ctx.out('USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n');
+      for (const r of rows) ctx.out(`${padr(un(r[0]), 8)} ${pad(r[1], 7)} ${pad(r[1] === 1 ? '0.1' : '0.0', 4)} ${pad((r[9] / 20140).toFixed(1), 4)} ${pad(r[8], 6)} ${pad(r[9], 5)} ${padr(r[3], 8)} ${padr(r[7], 4)} ${t}   ${r[4].replace(/^00:0?/, '')} ${r[5]}\n`);
+    } else if (bsd) {
+      ctx.out('    PID TTY      STAT   TIME COMMAND\n');
+      for (const r of rows) ctx.out(`${pad(r[1], 7)} ${padr(r[3], 8)} ${padr(r[7], 6)} ${r[4].replace(/^00:0?/, '')} ${r[5]}\n`);
+    } else if (f) { ctx.out('UID          PID    PPID  C STIME TTY          TIME CMD\n'); for (const r of rows) ctx.out(`${padr(un(r[0]), 8)} ${pad(r[1], 7)} ${pad(r[2], 7)}  0 ${t} ${padr(r[3], 8)} ${r[4]} ${r[5]}\n`); }
+    else { ctx.out('    PID TTY          TIME CMD\n'); for (const r of rows) ctx.out(`${pad(r[1], 7)} ${padr(r[3], 8)} ${r[4]} ${r[6].slice(0, 15)}\n`); }
     return 0;
   },
   async sleep(ctx, sh) {
@@ -1996,8 +2751,25 @@ const CMDS = {
     return 0;
   },
   async which(ctx, sh) { let st = 0; for (const n of ctx.argv.slice(1)) { const p = (CMDS[n] || BUILTIN[n]) ? sh.findCmd(n) : null; if (p) ctx.out(p + '\n'); else st = 1; } return st; },
-  async vi(ctx) { ctx.err("vi : l'éditeur plein écran n'est pas disponible dans ce simulateur.\nEntraînez-vous à vi sur le serveur de l'école (voir l'onglet Cours, partie vi).\nPour écrire dans un fichier ici : cat > fichier, echo \"texte\" >> fichier.\n"); return 1; },
-  async vim(ctx) { return CMDS.vi(ctx); }, async nano(ctx) { return CMDS.vi(ctx); },
+  async vi(ctx, sh) {
+    const args = ctx.argv.slice(1), cmds = []; let file = null, ro = ctx.argv[0] === 'view';
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '-c' || a === '--cmd') { if (args[i + 1] !== undefined) cmds.push(args[++i]); }
+      else if (a.startsWith('+')) cmds.push(a.slice(1) || '$');
+      else if (a === '-R') ro = true;
+      else if (a === '--version') { ctx.out('VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Sep 20 2025 12:00:00)\nRustines incluses : 1-1230\nModifié par team+vim@tracker.debian.org\nCompilé par team+vim@tracker.debian.org\nÉnorme version sans interface graphique.\n'); return 0; }
+      else if (a.startsWith('-')) { }
+      else if (!file) file = a;
+    }
+    const ed = new Vim(sh, ctx, file); ed.load(); if (ro) ed.ro = true;
+    for (const c of cmds) { try { await ed.ex(c); } catch (e) { if (e instanceof VimErr) ed.err(e.message); else throw e; } if (ed.closed) return 0; }
+    sh.editor = ed; if (sh.onEditor) sh.onEditor(ed);
+    try { await ed.done; } finally { sh.editor = null; if (sh.onEditor) sh.onEditor(null); }
+    return 0;
+  },
+  async vim(ctx, sh) { return CMDS.vi(ctx, sh); }, async view(ctx, sh) { return CMDS.vi(ctx, sh); },
+  async nano(ctx) { ctx.err("nano : cet éditeur n'est pas simulé ici. Les ateliers utilisent vi : tapez vi fichier.\n"); return 1; },
   async sudo(ctx) { ctx.err(`[sudo] Mot de passe de ${USER} : \n${USER} n'appartient pas au fichier sudoers.\n`); return 1; },
   async su(ctx) { ctx.err('Mot de passe : \nsu: Échec d\'authentification\n'); return 1; },
   async ssh(ctx) { ctx.err('ssh: (simulation) vous êtes déjà connecté au serveur srv-debian.\n'); return 255; },
@@ -2228,7 +3000,10 @@ async function findCmd(ctx, sh) {
       case '-name': { const re = simpleGlob(arg()); return c => re.test(c.name); }
       case '-iname': { const s = arg(); const re = new RegExp(globRe([...s].map(c => ({ c, g: true })), true), 'i'); return c => re.test(c.name); }
       case '-path': case '-wholename': { const re = simpleGlob(arg()); const re2 = new RegExp(re.source.replace(/\[\^\/\]\*/g, '.*')); return c => re2.test(c.path); }
-      case '-type': { const ty = arg(); return c => ({ f: 'f', d: 'd', l: 'l', c: 'c' })[ty] === c.n.t; }
+      case '-type': { const ty = arg(); return c => ({ f: 'f', d: 'd', l: 'l', c: 'c', b: 'b' })[ty] === c.n.t; }
+      case '-writable': return c => sh.can(c.n, 2);
+      case '-readable': return c => sh.can(c.n, 4);
+      case '-executable': return c => sh.can(c.n, 1);
       case '-size': { const s = arg(); return c => sizeTest(c.n, s); }
       case '-empty': return c => c.n.t === 'd' ? !Object.keys(c.n.kids).length : c.n.t === 'f' && fsize(c.n) === 0;
       case '-mtime': { const s = arg(); return c => numTest(Math.floor((now - c.n.mt) / 864e5), s); }
@@ -2246,7 +3021,7 @@ async function findCmd(ctx, sh) {
       case '-print': hasAction = true; return c => { ctx.out(c.path + '\n'); return true; };
       case '-print0': hasAction = true; return c => { ctx.out(c.path + '\0'); return true; };
       case '-ls': hasAction = true; return c => { ctx.out(`${pad(c.n.ino, 7)} ${pad(c.n.t === 'd' ? 4 : Math.ceil(fsize(c.n) / 4096) * 4, 6)} ${modeStr(c.n)} ${pad(nlink(c.n), 3)} ${padr(c.n.uid, 9)} ${padr(c.n.gid, 9)} ${pad(fsize(c.n), 8)} ${lsDate(c.n.mt)} ${c.path}${c.n.t === 'l' ? ' -> ' + c.n.tgt : ''}\n`); return true; };
-      case '-printf': { hasAction = true; const f = arg(); return c => { ctx.out(f.replace(/%([fphsmMuginkdtTP%])|\\(n|t|0)/g, (m, k, e) => { if (e) return { n: '\n', t: '\t', 0: '\0' }[e]; switch (k) { case 'f': return c.name; case 'p': return c.path; case 'h': { const i2 = c.path.lastIndexOf('/'); return i2 < 0 ? '.' : c.path.slice(0, i2) || '/'; } case 'P': return c.path.slice(c.root.replace(/\/$/, '').length + 1); case 's': return fsize(c.n); case 'm': return (c.n.mode & 0o7777).toString(8); case 'M': return modeStr(c.n); case 'u': return c.n.uid; case 'g': return c.n.gid; case 'i': return c.n.ino; case 'n': return nlink(c.n); case 'k': return Math.ceil(fsize(c.n) / 1024); case 'd': return c.depth; case 't': return new Date(c.n.mt).toString(); case '%': return '%'; } return m; })); return true; }; }
+      case '-printf': { hasAction = true; const f = arg(); return c => { ctx.out(f.replace(/%([TAC])([a-zA-Z@+])|%([fphsmMuginkdtTP%a])|\\(n|t|0)/g, (m, tk, tf, k, e) => { if (e) return { n: '\n', t: '\t', 0: '\0' }[e]; if (tk) { const d = new Date(tk === 'A' ? (c.n.at || c.n.mt) : c.n.mt); return tf === '@' ? String(Math.floor(d / 1000)) : tf === '+' ? fmtDate('%F+%T', d) : fmtDate('%' + tf, d); } switch (k) { case 'a': return fmtDate('%a %b %e %T %Y', new Date(c.n.at || c.n.mt)); case 'f': return c.name; case 'p': return c.path; case 'h': { const i2 = c.path.lastIndexOf('/'); return i2 < 0 ? '.' : c.path.slice(0, i2) || '/'; } case 'P': return c.path.slice(c.root.replace(/\/$/, '').length + 1); case 's': return fsize(c.n); case 'm': return (c.n.mode & 0o7777).toString(8); case 'M': return modeStr(c.n); case 'u': return c.n.uid; case 'g': return c.n.gid; case 'i': return c.n.ino; case 'n': return nlink(c.n); case 'k': return Math.ceil(fsize(c.n) / 1024); case 'd': return c.depth; case 't': return new Date(c.n.mt).toString(); case '%': return '%'; } return m; })); return true; }; }
       case '-delete': hasAction = true; return c => { const r = sh.walk(c.path, false); if (r.node && r.node.t === 'd' && Object.keys(r.node.kids).length) { ctx.err(`find: impossible de supprimer '${c.path}': Le dossier n'est pas vide\n`); return false; } if (r.node) delete r.parent.kids[r.name]; return true; };
       case '-exec': case '-ok': case '-execdir': {
         hasAction = true; const cmd = []; while (p < toks.length && toks[p] !== ';' && toks[p] !== '+') cmd.push(toks[p++]);
@@ -2307,7 +3082,7 @@ async function findCmd(ctx, sh) {
   return st;
 }
 
-G.LinuxSim = { Shell, Interrupt, fmtDate, vis, MAN, CMDS, BUILTIN, fsize, modeStr };
+G.LinuxSim = { Vim, Shell, Interrupt, fmtDate, vis, MAN, CMDS, BUILTIN, fsize, modeStr };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2355,7 +3130,7 @@ const PARTS = [
   { l: 1, q: 'Où êtes-vous ? Affichez le répertoire courant.', h: '', s: ['pwd'], c: r => ran(r, 'pwd') },
   { l: 1, q: 'Revenez dans votre répertoire de connexion (sans écrire son chemin), puis retournez dans ~/labo.', h: 'cd seul, puis cd ~/labo.', s: ['cd', 'cd ~/labo'], c: (r, sh) => sh.cwd === L && ran(r, 'cd') },
   { l: 2, q: 'Depuis ~/labo, créez <b>en une seule commande</b> : projet/docs/brouillons, projet/docs/final, projet/src et projet/tests.', h: 'mkdir -p crée les parents. Les accolades {a,b} évitent de répéter.', s: ['mkdir -p projet/docs/brouillons projet/docs/final projet/src projet/tests', 'mkdir -p projet/{docs/{brouillons,final},src,tests}'], c: (r, sh) => ['projet/docs/brouillons', 'projet/docs/final', 'projet/src', 'projet/tests'].every(p => isDir(sh, L + '/' + p)) && ran(r, 'mkdir') },
-  { l: 1, q: "Affichez toute l'arborescence de projet de façon récursive.", h: 'ls avec une option majuscule.', s: ['ls -R projet'], c: r => /^(\S*\/)?projet\/docs\/brouillons :$/m.test(r.out) },
+  { l: 1, q: "Affichez toute l'arborescence de projet de façon récursive.", h: 'ls avec une option majuscule.', s: ['ls -R projet'], c: r => /^(\S*\/)?projet\/docs\/brouillons:$/m.test(r.out) },
   { l: 2, q: 'Placez-vous dans projet/src, puis allez dans projet/docs/final avec un <b>chemin relatif</b>.', h: '.. remonte au répertoire père.', s: ['cd ~/labo/projet/src', 'cd ../docs/final'], c: (r, sh) => sh.cwd === L + '/projet/docs/final' && /\.\./.test(r.line) },
   { l: 1, q: 'Créez les fichiers vides projet/src/main.sh et projet/tests/test1.sh.', h: 'touch accepte plusieurs fichiers.', s: ['cd ~/labo', 'touch projet/src/main.sh projet/tests/test1.sh'], c: (r, sh) => ex(sh, L + '/projet/src/main.sh') && ex(sh, L + '/projet/tests/test1.sh') },
   { l: 2, q: 'Copiez <b>en une commande</b> contacts.txt et journal.log dans projet/docs/final.', h: 'Avec plusieurs sources, la cible est un répertoire.', s: ['cp contacts.txt journal.log projet/docs/final/'], c: (r, sh) => ex(sh, L + '/projet/docs/final/contacts.txt') && ex(sh, L + '/projet/docs/final/journal.log') },
@@ -3206,7 +3981,7 @@ const C = window.LabCours;
 
 C.push({ id: 'c11', t: "11. L'éditeur vi / vim", html: H`
 <p>Il existe beaucoup d'éditeurs de texte (nano, emacs, gedit…), mais <b>vi</b> est présent sur absolument tous les systèmes UNIX, même les plus minimalistes : un administrateur doit savoir s'en servir. Sous Debian, <c>vi</c> lance en fait <b>vim</b> (vi improved).</p>
-<div class="box warn">vi n'est pas simulé dans ce labo : entraînez-vous sur le serveur de l'école. Ce chapitre sert de cours et d'aide-mémoire.</div>
+<div class="box">vi (vim de Debian 13) est simulé dans le terminal : tapez <code>vi Edition</code> dans votre dossier personnel pour refaire l'atelier 6. Touche <b>Échap</b> dans la barre du bas sur téléphone. Commandes ex, <code>:s</code>, <code>:g</code>, <code>:!</code>, <code>.vimrc</code> et <code>vim -c</code> sont pris en charge.</div>
 
 <h3>La grande idée : trois modes</h3>
 <pre>                 i a o A I O
@@ -3570,16 +4345,18 @@ window.claude?.hot?.snapshot?.(() => ({ sh: sh.save(), done, cur: curId }));
 
 /* ------------------------------------------------------------ terminal */
 const term = $('term');
-const out = document.createElement('div');
+const out = document.createElement('div'); out.id = 'out';
+const vimEl = document.createElement('div'); vimEl.id = 'vim'; vimEl.setAttribute('aria-label', 'Éditeur vi');
 const line = document.createElement('div'); line.id = 'inline';
 const pr = document.createElement('span');
 const inp = document.createElement('input');
 Object.assign(inp, { id: 'inp', type: 'text', autocomplete: 'off', spellcheck: false, autocapitalize: 'off' });
 inp.setAttribute('autocorrect', 'off'); inp.setAttribute('aria-label', 'Ligne de commande'); inp.setAttribute('enterkeyhint', 'send');
-line.append(pr, inp); term.append(out, line);
+line.append(pr, inp); term.append(out, line, vimEl);
 
 let cls = [];
 function write(s, isErr) {
+  inp.classList.toggle('secret', !!sh.noEcho);
   if (s.includes('\x1b[CLEAR]')) { out.textContent = ''; s = s.split('\x1b[CLEAR]').pop(); }
   const parts = s.split(/\x1b\[([0-9;]*)m/);
   for (let i = 0; i < parts.length; i++) {
@@ -3607,7 +4384,63 @@ function measureCols() {
   const w = sp.getBoundingClientRect().width / 20; sp.remove();
   sh.cols = Math.max(30, Math.floor((term.clientWidth - 30) / (w || 9)));
 }
-const ro = new ResizeObserver(measureCols); ro.observe(term);
+const ro = new ResizeObserver(() => { measureCols(); if (sh.editor) drawVim(); }); ro.observe(term);
+
+/* ------------------------------------------------------------ vi plein écran */
+function vimRows() {
+  const h = parseFloat(getComputedStyle(vimEl).lineHeight) || 21;
+  const cs = getComputedStyle(term); const ph = term.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  return Math.max(6, Math.floor(ph / h));
+}
+function drawVim() {
+  const ed = sh.editor; if (!ed) return;
+  const rows = vimRows(), cols = Math.max(20, sh.cols);
+  const r = ed.render(rows, cols);
+  const html = [];
+  r.lines.forEach((l, i) => {
+    let t = l.text || '';
+    const curC = r.cursor && r.cursor.r === i ? r.cursor.c - (l.num || '').length : -1;
+    const hl = new Set(l.hl || []);
+    let body = '';
+    const n = Math.max(t.length, curC + 1);
+    for (let j = 0; j < n; j++) { const ch = j < t.length ? t[j] : ' '; const cls = j === curC ? 'cur' : hl.has(j) ? 'hl' : ''; body += cls ? `<span class="${cls}">${esc(ch)}</span>` : esc(ch); }
+    if (l.tilde) body = `<span class="nt">${body}</span>`;
+    if (l.more) body = /^Appuyez sur ENTRÉE/.test(t) ? `<span class="mo">${body}</span>` : body;
+    html.push((l.num ? `<span class="nu">${esc(l.num)}</span>` : '') + body);
+  });
+  if (!r.more) {
+    let st = r.status || '';
+    const w = cols, ru = r.ruler || '';
+    const curC = r.cursor && r.cursor.r === rows - 1 ? r.cursor.c : -1;
+    let line = '';
+    if (curC >= 0) { line = esc(st) + '<span class="cur"> </span>'; }
+    else line = r.err ? `<span class="er">${esc(st)}</span>` : /^-- /.test(st) ? `<span class="md">${esc(st)}</span>` : esc(st);
+    const used = st.length + (curC >= 0 ? 1 : 0);
+    if (ru) line += ' '.repeat(Math.max(1, w - 18 - used)) + esc(ru);
+    html.push(line);
+  }
+  vimEl.innerHTML = html.join('\n');
+}
+function vimKey(k) { const ed = sh.editor; if (!ed) return; ed.key(k).then(drawVim); }
+function showVim(ed) {
+  term.classList.toggle('vimon', !!ed); term.setAttribute('aria-live', ed ? 'off' : 'polite'); inp.setAttribute('aria-label', ed ? 'Éditeur vi : touches' : 'Ligne de commande');
+  if (ed) { drawVim(); } else { vimEl.textContent = ''; scroll(); }
+}
+const VKEYS = { Escape: '<Esc>', Enter: '<CR>', Backspace: '<BS>', Delete: '<Del>', ArrowUp: '<Up>', ArrowDown: '<Down>', ArrowLeft: '<Left>', ArrowRight: '<Right>', Home: '<Home>', End: '<End>', PageUp: '<PageUp>', PageDown: '<PageDown>', Tab: '<Tab>', Insert: '<Insert>' };
+inp.addEventListener('keydown', e => {
+  if (!sh.editor) return;
+  if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified' || e.key === 'Dead') return; // claviers virtuels : voir « input »
+  let k = null;
+  if (VKEYS[e.key]) k = VKEYS[e.key];
+  else if (e.ctrlKey && !e.altKey && e.key.length === 1) k = `<C-${e.key.toLowerCase()}>`;
+  else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) k = e.key;
+  if (k === null) return;
+  e.preventDefault(); e.stopImmediatePropagation(); inp.value = '';
+  vimKey(k);
+}, true);
+inp.addEventListener('input', () => { if (!sh.editor || !inp.value) return; const v = inp.value; inp.value = ''; for (const ch of v) vimKey(ch === '\n' ? '<CR>' : ch); });
+term.addEventListener('click', () => { if (sh.editor) inp.focus({ preventScroll: true }); });
+sh.onEditor = showVim;
 
 let cont = '';     // saisie multi-ligne (quote ouverte, here-document, tube final)
 let hIdx = -1, draft = '', lastTab = '';
@@ -3630,7 +4463,7 @@ function echoLine(text) {
 
 async function submit() {
   const v = inp.value; inp.value = ''; lastTab = ''; hIdx = -1;
-  if (sh.busy) { out.append(document.createTextNode(v + '\n')); sh.input(v); scroll(); return; }
+  if (sh.busy) { out.append(document.createTextNode(sh.noEcho ? '\n' : v + '\n')); sh.input(v); inp.classList.toggle('secret', !!sh.noEcho); scroll(); return; }
   echoLine(v);
   const full = cont ? cont + '\n' + v : v;
   if (sh.needsMore(full)) { cont = full; setPrompt(); scroll(); return; }
@@ -3675,6 +4508,8 @@ inp.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown') { e.preventDefault(); hist(1); return; }
 });
 function ctrl(k) {
+  if (sh.editor) { vimKey({ c: '<C-c>', d: '<C-d>', l: '<C-l>', u: '<C-u>', esc: '<Esc>' }[k] || '<C-' + k + '>'); return; }
+  if (k === 'esc') { inp.value = ''; return; }
   if (k === 'c') {
     if (sh.busy) { sh.interrupt('INT'); return; }
     echoLine(inp.value + '^C'); inp.value = ''; cont = ''; setPrompt(); scroll(); return;
@@ -3709,12 +4544,13 @@ function hist(d) {
 term.addEventListener('click', () => { if (!getSelection().toString()) inp.focus({ preventScroll: true }); });
 
 /* barre de touches (téléphone) */
-const KEYS = [['Tab', 'tab', 1], ['↑', 'up', 1], ['↓', 'down', 1], ['←', 'left'], ['→', 'right'], ['Ctrl+C', 'c', 1], ['Ctrl+D', 'd', 1], ['Ctrl+Z', 'z', 1], ['|'], ['>'], ['<'], ['~'], ['/'], ['-'], ['*'], ['?'], ['$'], ["'"], ['"'], ['{'], ['}'], ['['], [']'], ['&'], [';'], ['\\'], ['!'], ['Ctrl+L', 'l', 1]];
+const KEYS = [['Échap', 'esc', 1], ['Tab', 'tab', 1], ['↑', 'up', 1], ['↓', 'down', 1], ['←', 'left'], ['→', 'right'], ['Ctrl+C', 'c', 1], ['Ctrl+D', 'd', 1], ['Ctrl+Z', 'z', 1], ['|'], ['>'], ['<'], ['~'], ['/'], ['-'], ['*'], ['?'], ['$'], ["'"], ['"'], ['{'], ['}'], ['['], [']'], ['&'], [';'], ['\\'], ['!'], ['Ctrl+L', 'l', 1]];
 $('keys').innerHTML = KEYS.map((k, i) => `<button type="button" data-i="${i}" class="${k[2] ? 'w' : ''}" aria-label="${esc(k[0])}">${esc(k[0])}</button>`).join('');
 $('keys').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
 $('keys').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const k = KEYS[+b.dataset.i];
+  if (sh.editor) { const m = { tab: '<Tab>', up: '<Up>', down: '<Down>', left: '<Left>', right: '<Right>' }; if (!k[1]) vimKey(k[0]); else if (m[k[1]]) vimKey(m[k[1]]); else ctrl(k[1]); inp.focus({ preventScroll: true }); return; }
   if (!k[1]) { const s = inp.selectionStart ?? inp.value.length, en = inp.selectionEnd ?? s; inp.value = inp.value.slice(0, s) + k[0] + inp.value.slice(en); inp.setSelectionRange(s + 1, s + 1); }
   else if (k[1] === 'tab') tab(); else if (k[1] === 'up') hist(-1); else if (k[1] === 'down') hist(1);
   else if (k[1] === 'left') { const s = Math.max(0, (inp.selectionStart ?? 0) - 1); inp.setSelectionRange(s, s); }
@@ -3817,7 +4653,7 @@ $('reset').addEventListener('click', () => {
   clearTimeout(armed); armed = null; b.textContent = 'Réinitialiser'; b.classList.remove('warn');
   if (sh.busy) sh.interrupt('INT');
   done = {}; curId = ALLQ[0].id; cont = '';
-  sh = new Shell(); sh.on(write); measureCols();
+  sh = new Shell(); sh.on(write); sh.onEditor = showVim; showVim(null); measureCols();
   out.textContent = ''; banner(); setPrompt(); renderQ(); save(); toast('Labo remis à zéro');
 });
 
