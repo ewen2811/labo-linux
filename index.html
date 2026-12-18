@@ -598,7 +598,7 @@ const MAN = {
   bzip2: ['bzip2 - compresser des fichiers', 'bzip2 [-dvk] FICHIER...', '-d décompresse (= bunzip2)\n-v affiche le taux\n-k garde le fichier d\'origine'],
   date: ['date - afficher ou régler la date', 'date [+FORMAT]', '%d jour, %m mois, %Y année, %y année sur 2 chiffres\n%H heure, %M minute, %S seconde, %T = %H:%M:%S\n%A nom du jour, %B nom du mois, %j jour de l\'année\n%U numéro de semaine, %s secondes depuis 1970, %n retour à la ligne'],
   cal: ['cal - afficher un calendrier', 'cal [[MOIS] ANNÉE]', ''],
-  passwd: ['passwd - changer le mot de passe', 'passwd [-S]', '-S affiche l\'état du mot de passe'],
+  passwd: ['passwd - modifier le mot de passe d\'un utilisateur', 'passwd [options] [LOGIN]', 'La commande passwd modifie le mot de passe d\'un compte. Un utilisateur normal ne peut changer que son propre mot de passe : passwd demande d\'abord le mot de passe actuel, puis deux fois le nouveau.\n\nOPTIONS\n-S, --status\n\tAfficher l\'état d\'un compte. Cet état est constitué de 7 champs. Le premier champ indique le nom de l\'utilisateur. Le second champ indique si le mot de passe est bloqué (L), n\'a pas de mot de passe (NP) ou a un mot de passe utilisable (P). Le troisième champ donne la date du dernier changement du mot de passe. Les quatre champs suivants sont l\'âge minimum, l\'âge maximum, la période d\'avertissement et la période d\'inactivité pour le mot de passe. Ces âges sont exprimés en jours.\n-l, --lock\n\tBloquer le mot de passe du compte (réservé à root).\n-u, --unlock\n\tDébloquer le mot de passe du compte (réservé à root).\n-e, --expire\n\tFaire expirer immédiatement le mot de passe : il devra être changé à la prochaine connexion (réservé à root).'],
   who: ['who - qui est connecté', 'who [OPTION]... [am i]', '-H en-têtes de colonnes\n-q noms et nombre d\'utilisateurs\nam i : seulement votre session'],
   id: ['id - afficher les identifiants utilisateur et groupe', 'id [UTILISATEUR]', ''],
   mount: ['mount - afficher les systèmes de fichiers montés', 'mount', 'Sans argument : liste des montages (périphérique on point_de_montage type …)'],
@@ -2608,6 +2608,12 @@ const CMDS = {
   async hostname(ctx) { ctx.out(ctx.argv.includes('-I') ? '10.0.0.10\n' : HOST + '\n'); return 0; },
   async uname(ctx) { const a = ctx.argv.slice(1).join(''); if (a.includes('a')) ctx.out(`Linux ${HOST} 6.12.48+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.48-1 x86_64 GNU/Linux\n`); else if (a.includes('r')) ctx.out('6.12.48+deb13-amd64\n'); else if (a.includes('n')) ctx.out(HOST + '\n'); else ctx.out('Linux\n'); return 0; },
   async passwd(ctx, sh) {
+    const pa = ctx.argv.slice(1);
+    for (const x of pa) {
+      if (/^--/.test(x)) { if (x === '--status') continue; if (['--lock', '--unlock', '--expire', '--delete', '--maxdays', '--mindays', '--warndays', '--inactive', '--all', '--keep-tokens', '--quiet', '--root', '--prefix', '--repository'].includes(x)) { ctx.err('passwd : Permission refusée.\n'); return 1; } ctx.err(`passwd : option non reconnue « ${x} »\n`); return 1; }
+      if (/^-./.test(x)) { const bad = [...x.slice(1)].find(c => !'adehikln:qr:R:P:Suw:x:'.replace(/:/g, '').includes(c)); if (bad) { ctx.err(`passwd : option invalide -- '${bad}'\n`); return 1; } if (/[adeiklnuwxqrRP]/.test(x)) { ctx.err('passwd : Permission refusée.\n'); return 1; } if (x.includes('h')) { ctx.out('Utilisation : passwd [options] [LOGIN]\n\nOptions :\n  -S, --status                  afficher l\'état du mot de passe du compte\n  -l, --lock                    bloquer le mot de passe du compte\n  -u, --unlock                  débloquer le mot de passe du compte\n  -e, --expire                  forcer l\'expiration du mot de passe du compte\n  -h, --help                    afficher ce message d\'aide et quitter\n\n'); return 0; } }
+      else if (x !== USER) { ctx.err(`passwd : Vous ne pouvez pas afficher ou modifier les informations de mot de passe pour ${x}.\n`); return 1; }
+    }
     if (ctx.argv.includes('-S')) { const d = new Date(sh.pwDate || sh.t0 - 40 * 864e5); ctx.out(`${USER} P ${fmtDate('%Y-%m-%d', d)} 0 99999 7 -1\n`); return 0; }
     if (ctx.argv.slice(1).some(x => !x.startsWith('-') && x !== USER)) { ctx.err('passwd: Vous ne pouvez pas afficher ou modifier les informations du mot de passe pour ce compte.\n'); return 1; }
     ctx.out(`Changement du mot de passe pour ${USER}.\n`);
@@ -2639,8 +2645,12 @@ const CMDS = {
     const m = MAN[name] || (BUILTIN[name] && [name + ' - commande interne de bash', name, 'Voir aussi « help ».']);
     if (!m) { ctx.err(`Il n'y a pas de page de manuel pour ${name}.\n`); return 16; }
     const en = sh.get('LANG') === 'C';
-    const T = name.toUpperCase() + '(1)';
-    ctx.out(`${padr(T, 25)}${en ? 'User Commands' : 'Commandes de l\'utilisateur'}${pad(T, 25)}\n\n${en ? 'NAME' : 'NOM'}\n       ${m[0]}\n\n${en ? 'SYNOPSIS' : 'SYNOPSIS'}\n       ${m[1]}\n\nDESCRIPTION\n${(m[2] || '').split('\n').map(l => '       ' + l).join('\n')}\n\n(page de manuel abrégée pour le simulateur : dans un vrai man, /mot cherche, n et N passent d'une occurrence à l'autre, q quitte)\n`);
+    const T = name.toUpperCase() + '(1)', W = Math.max(40, Math.min(80, sh.cols || 80));
+    const mid = en ? 'User Commands' : 'Commandes de l\'utilisateur';
+    const head = W >= T.length * 2 + mid.length + 2 ? (() => { const g = W - 2 * T.length - mid.length, l = Math.floor(g / 2); return T + ' '.repeat(l) + mid + ' '.repeat(g - l) + T; })() : T + ' '.repeat(Math.max(1, W - 2 * T.length)) + T;
+    const wrap = (txt, ind) => { const out = []; let cur = ''; for (const w of txt.split(' ')) { if (cur && ind + cur.length + 1 + w.length > W) { out.push(' '.repeat(ind) + cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } out.push(' '.repeat(ind) + cur); return out.join('\n'); };
+    const body = (m[2] || '').split('\n').map(l => !l ? '' : /^[A-ZÉ]{3,}$/.test(l) ? l : l.startsWith('\t') ? wrap(l.slice(1), 11) : wrap(l, 7)).join('\n');
+    ctx.out(`${head}\n\n${en ? 'NAME' : 'NOM'}\n${wrap(m[0], 7)}\n\nSYNOPSIS\n${wrap(m[1], 7)}\n\nDESCRIPTION\n${body}\n\n${wrap("(page de manuel abrégée pour le simulateur : dans un vrai man, /mot cherche, n et N passent d'une occurrence à l'autre, q quitte)", 0)}\n`);
     return 0;
   },
   async apropos(ctx, sh) { return CMDS.man(ctx, sh); },
@@ -3130,7 +3140,7 @@ const PARTS = [
   { l: 1, q: 'Quel est le nom de votre groupe principal ?', h: 'Regardez la partie gid=… de la commande id : le nom est entre parenthèses, après le numéro.', s: ['id', 'ou : id -gn'], a: /^(gid\s*=\s*)?(2000\s*)?\(?\s*formation\s*\)?$/i },
   { l: 1, q: 'Affichez les utilisateurs connectés <b>avec les en-têtes de colonnes</b>.', h: 'Option -H.', s: ['who -H'], c: r => /^NOM\s+LIGNE\s+HEURE/m.test(r.out) },
   { l: 1, q: 'Affichez seulement le résumé des connectés : leurs noms et leur nombre.', h: 'Option -q (quick).', s: ['who -q'], c: r => /# utilisateurs=\d/.test(r.out) },
-  { l: 2, q: "Affichez l'état de votre mot de passe.", h: 'passwd avec une option majuscule.', s: ['passwd -S'], c: r => /^stagiaire P \d{4}-/m.test(r.out) },
+  { l: 2, q: "Affichez l'état de votre mot de passe.", h: 'passwd avec une option majuscule. Pour comprendre les 7 champs affichés : man passwd, ou le chapitre 3 du cours.', s: ['passwd -S'], c: r => /^stagiaire P \d{4}-/m.test(r.out) },
   { l: 2, q: 'Affichez la date sous la forme <i>Nous sommes le vendredi 18 décembre 2026, il est 15:42</i>.', h: 'date +"…" avec %A, %d, %B, %Y, %H, %M. Les guillemets protègent les espaces.', s: ['date +"Nous sommes le %A %d %B %Y, il est %H:%M"'], c: r => ran(r, 'date', a => /%A/.test(a) && /%B/.test(a) && /%H/.test(a) && /%M/.test(a) && /%d/.test(a)) },
   { l: 2, q: 'Affichez la date au format <i>2026-12-18</i>.', h: '%Y, %m et %d séparés par des tirets (ou %F).', s: ['date +%Y-%m-%d'], c: r => /^\d{4}-\d\d-\d\d$/m.test(r.out) && ran(r, 'date') },
   { l: 2, q: 'Avec cal, combien de jours compte février 2028 ?', h: 'cal MOIS ANNÉE', s: ['cal 2 2028'], a: /^29( jours)?$/i },
@@ -3478,7 +3488,17 @@ uid=1000(stagiaire) gid=2000(formation) groupes=2000(formation),24(cdrom),100(us
 </tbody></table>
 
 <h3>Changer son mot de passe : passwd</h3>
-<p><c>passwd</c> demande l'ancien mot de passe puis deux fois le nouveau. Le système refuse les mots de passe trop simples (trop courts : moins de 7 caractères environ, trop proches de l'ancien, mot du dictionnaire…). <c>passwd -S</c> affiche l'état du compte.</p>
+<p><c>passwd</c> demande l'ancien mot de passe puis deux fois le nouveau. Le système refuse les mots de passe trop simples (trop courts : moins de 7 caractères environ, trop proches de l'ancien, mot du dictionnaire…). <c>passwd -S</c> affiche l'état du compte en 7 champs (détail dans <c>man passwd</c>) :</p>
+<pre>$ passwd -S
+stagiaire P 2026-11-08 0 99999 7 -1
+ │        │ │          │ │     │ └ inactivité : jours de grâce après expiration (-1 = aucun)
+ │        │ │          │ │     └ avertissement : prévenu 7 jours avant l'expiration
+ │        │ │          │ └ âge maximum : à changer au bout de 99999 jours (≈ jamais)
+ │        │ │          └ âge minimum : 0 = on peut le rechanger tout de suite
+ │        │ └ date du dernier changement de mot de passe
+ │        └ P = mot de passe utilisable, L = bloqué (locked), NP = pas de mot de passe
+ └ le compte</pre>
+<div class="box ret">Ces valeurs viennent de <c>/etc/shadow</c>, lisible par root seulement : <c>passwd -S</c> est le moyen pour un simple utilisateur de les consulter.</div>
 
 <h3>La date et le calendrier</h3>
 <p><c>date</c> affiche la date ; avec <c>+</c> suivi d'un <b>format</b>, on choisit exactement ce qu'on affiche.</p>
