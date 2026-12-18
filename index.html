@@ -168,6 +168,7 @@ pre.ex{font:12.5px/1.45 'JetBrains Mono',monospace;background:var(--term);color:
 details.ch{border-top:1px solid var(--line)}
 details.ch>summary{cursor:pointer;font-weight:700;font-size:16.5px;padding:13px 2px;list-style:none;display:flex;gap:10px;align-items:baseline}
 details.ch>summary::-webkit-details-marker{display:none}
+.cht{font:inherit;margin:0}
 details.ch>summary::before{content:'›';color:var(--redtx);font-size:20px;line-height:1;transition:transform .15s;display:inline-block;width:12px}
 details.ch[open]>summary::before{transform:rotate(90deg)}
 .chb{font-size:15px;line-height:1.55;padding:0 2px 18px}
@@ -609,7 +610,7 @@ class Shell {
   }
   set(k, v, err) {
     const o = this.vars[k];
-    if (o && o.ro) { err(`bash: ${k} : variable en lecture seule\n`); return false; }
+    if (o && o.ro) { err(`-bash: ${k} : variable en lecture seule\n`); return false; }
     if (k === 'PWD') { this.cwd = v; }
     this.vars[k] = { v, exp: o ? o.exp : false, ro: false };
     return true;
@@ -717,7 +718,7 @@ class Shell {
       else if (nx === '-') { const m = line.slice(i + 2).match(/^\d+/); if (m) { found = this.hist[this.hist.length - parseInt(m[0])]; len = 2 + m[0].length; } }
       else if (nx === '?') { const m = line.slice(i + 2).match(/^[^?\n]*/); const s = m[0]; len = 2 + s.length + (line[i + 2 + s.length] === '?' ? 1 : 0); for (let k = this.hist.length - 1; k >= 0; k--) if (this.hist[k].includes(s)) { found = this.hist[k]; break; } }
       else { const m = line.slice(i + 1).match(/^[^\s;|&<>]+/); const s = m[0]; len = 1 + s.length; for (let k = this.hist.length - 1; k >= 0; k--) if (this.hist[k].startsWith(s)) { found = this.hist[k]; break; } }
-      if (found == null) { return { error: `bash: ${line.slice(i, i + len)} : événement introuvable` }; }
+      if (found == null) { return { error: `-bash: ${line.slice(i, i + len)} : événement introuvable` }; }
       out += found; i += len - 1; changed = true;
     }
     return { line: out, changed };
@@ -978,14 +979,14 @@ class Shell {
     } catch (e) {
       if (e instanceof ExitShell) { if (this.scopes.length) { this.popScope(); } else { out('déconnexion\n(la session simulée reste ouverte)\n'); } }
       else if (e instanceof Interrupt) { }
-      else { err('bash: ' + (e.message || e) + '\n'); this.status = 2; }
+      else { err('-bash: ' + (e.message || e) + '\n'); this.status = 2; }
     } finally { this.busy = false; this.waiter = null; this.inq = []; this.sig = null; this.reapJobs(out); }
   }
   async execSrc(src, io) {
     const r = this.lex(src + '\n');
-    if (r.more) { io.err('bash: fin de fichier inattendue\n'); this.status = 2; return; }
+    if (r.more) { io.err('-bash: fin de fichier inattendue\n'); this.status = 2; return; }
     let list;
-    try { list = this.parse(r.toks); } catch (e) { io.err('bash: ' + e.message + '\n'); this.status = 2; return; }
+    try { list = this.parse(r.toks); } catch (e) { io.err('-bash: ' + e.message + '\n'); this.status = 2; return; }
     let skip = false;
     for (let k = 0; k < list.length; k++) {
       const item = list[k], prev = k > 0 ? list[k - 1].sep : null;
@@ -1055,7 +1056,7 @@ class Shell {
     if (!argv.length) {
       for (const [n, v] of vals) if (!this.set(n, v, io.err)) { this.status = 1; return; }
       // redirections seules : créent les fichiers
-      for (const r of cmd.redirs) if (r.target) { const t = (await this.expandWord(r.target))[0]; if (r.op === '>' || r.op === '&>') try { this.writeFile(t, '', false); } catch (e) { io.err(`bash: ${t}: ${e.message}\n`); } }
+      for (const r of cmd.redirs) if (r.target) { const t = (await this.expandWord(r.target))[0]; if (r.op === '>' || r.op === '&>') try { this.writeFile(t, '', false); } catch (e) { io.err(`-bash: ${t}: ${e.message}\n`); } }
       this.status = 0; return;
     }
     // redirections
@@ -1065,9 +1066,9 @@ class Shell {
       if (r.op === '<<') { stdin = r.quoted ? r.body : (await this.expandHereDoc(r.body)); continue; }
       if (r.op === 'dup') { if (r.fd === '2' && r.to === '1') { err = out; errTty = tty; } else if (r.fd === '1' && r.to === '2') { out = err; } continue; }
       const t = await this.expandWord(r.target);
-      if (t.length !== 1) { io.err(`bash: ${this.pipeText([{ words: [r.target], redirs: [] }])} : redirection ambiguë\n`); this.status = 1; return; }
+      if (t.length !== 1) { io.err(`-bash: ${this.pipeText([{ words: [r.target], redirs: [] }])} : redirection ambiguë\n`); this.status = 1; return; }
       const path = t[0];
-      if (r.op === '<') { try { stdin = this.readFile(path); } catch (e) { io.err(`bash: ${path}: ${e.message}\n`); this.status = 1; return; } continue; }
+      if (r.op === '<') { try { stdin = this.readFile(path); } catch (e) { io.err(`-bash: ${path}: ${e.message}\n`); this.status = 1; return; } continue; }
       try {
         const append = r.op === '>>' || r.op === '&>>';
         const n = this.writeFile(path, '', append);
@@ -1077,7 +1078,7 @@ class Shell {
         if (r.op === '&>' || r.op === '&>>') { out = sink; err = sink; tty = false; errTty = false; }
         else if (r.fd === '2') { err = sink; errTty = false; }
         else { out = sink; tty = false; }
-      } catch (e) { io.err(`bash: ${path}: ${e.message}\n`); this.status = 1; return; }
+      } catch (e) { io.err(`-bash: ${path}: ${e.message}\n`); this.status = 1; return; }
     }
     const env = {};
     const ctx = {
@@ -1143,11 +1144,11 @@ class Shell {
     }
     if (CMDS[name]) {
       const p = this.findCmd(name);
-      if (!p) { ctx.err(`${name} : commande introuvable\n`); return 127; }
+      if (!p) { ctx.err(`-bash: ${name} : commande introuvable\n`); return 127; }
       return await CMDS[name](ctx, this);
     }
     if (this.findCmd(name)) { ctx.err(`${name}: commande non simulée dans cet environnement d'entraînement\n`); return 1; }
-    ctx.err(`${name} : commande introuvable\n`);
+    ctx.err(`-bash: ${name} : commande introuvable\n`);
     return 127;
   }
   async runScript(text, ctx, same) {
@@ -3761,8 +3762,8 @@ const fmtC = h => h
 const LC = window.LabCours || [];
 $('p-c').innerHTML = `<p class="legend">Le cours complet, chapitre par chapitre, d'après le support TSSR. Touchez un chapitre pour l'ouvrir. Les commandes <button type="button" class="try" tabindex="-1">en rouge</button> se recopient dans le terminal. ◆ = hors support.</p>`
   + `<nav class="toc">${LC.map(c => `<a href="#${c.id}">${esc(c.t)}</a>`).join('')}<a href="#memo">Aide-mémoire : toutes les commandes</a></nav>`
-  + LC.map(c => `<details class="ch" id="${c.id}"><summary>${esc(c.t)}</summary><div class="chb">${fmtC(c.html)}</div></details>`).join('')
-  + `<details class="ch" id="memo"><summary>Aide-mémoire : toutes les commandes</summary><div class="chb">` + COURS.map(c => `<h3>${esc(c.t)}</h3>` + (c.html || `<table class="ctab"><tbody>${c.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table>`)).join('') + `</div></details>`;
+  + LC.map(c => `<details class="ch" id="${c.id}"><summary><h2 class="cht">${esc(c.t)}</h2></summary><div class="chb">${fmtC(c.html)}</div></details>`).join('')
+  + `<details class="ch" id="memo"><summary><h2 class="cht">Aide-mémoire : toutes les commandes</h2></summary><div class="chb">` + COURS.map(c => `<h3>${esc(c.t)}</h3>` + (c.html || `<table class="ctab"><tbody>${c.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table>`)).join('') + `</div></details>`;
 $('p-c').addEventListener('click', e => {
   const a = e.target.closest('.toc a');
   if (a) { e.preventDefault(); const d = document.getElementById(a.getAttribute('href').slice(1)); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
