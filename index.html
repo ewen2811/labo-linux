@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<script>/* iPhone/iPad : Safari zoome tout seul sur un champ de moins de 16 px et ne dézoome plus. maximum-scale bloque ce zoom automatique ; iOS laisse quand même zoomer avec deux doigts. */if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){const m=document.querySelector("meta[name=viewport]");m.content+=", maximum-scale=1";}</script>
+<script>/* iPhone/iPad : Safari zoome tout seul sur un champ de moins de 16 px et ne dézoome plus. maximum-scale bloque ce zoom automatique ; iOS laisse quand même zoomer avec deux doigts. */if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){const m=document.querySelector("meta[name=viewport]");m.content+=", maximum-scale=1";document.documentElement.classList.add("ios");}</script>
 <title>Labo Linux</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Labo Linux">
@@ -111,6 +111,8 @@ header .sub{font-size:13px;opacity:.85}
 main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-height:0}
 /* terminal */
 #inp.secret{color:transparent;text-shadow:none}
+html{touch-action:manipulation}
+.ios #inp{font-size:16px;transform:scale(var(--ik,1));transform-origin:0 50%}
 #vim{display:none;white-space:pre;overflow:hidden;line-height:1.45}#term.vimon #vim{display:block}#term.vimon #out,#term.vimon #inline{position:absolute;left:-9999px;top:0;height:1px;overflow:hidden}#term.vimon{overflow:hidden}
 #vim .cur{background:#e6e6e3;color:#1d1f21}#inline .so{background:#e6e6e3;color:#1d1f21}#inline .cur{background:#e6e6e3}#vim .b{font-weight:700}#vim .u{text-decoration:underline}#vim .so{background:#e6e6e3;color:#1d1f21}#vim .nt{color:#5f87ff}#vim .nu{color:#b5a043}#vim .er{background:#c0392b;color:#fff}#vim .md{font-weight:700}#vim .hl{background:#b58900;color:#1d1f21}#vim .mo{color:#4cc38a}
 #termwrap{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--term);min-height:0;color-scheme:dark}
@@ -257,7 +259,7 @@ const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const JOURSA = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const ERR = {
-  ENOENT: 'Aucun fichier ou dossier de ce type', ENOTDIR: "N'est pas un dossier",
+  ENOENT: 'Aucun fichier ou dossier de ce nom', ENOTDIR: "N'est pas un dossier",
   EACCES: 'Permission non accordée', EISDIR: 'est un dossier', EEXIST: 'Le fichier existe',
   ENOTEMPTY: "Le dossier n'est pas vide", ELOOP: 'Trop de niveaux de liens symboliques', EPERM: 'Opération non permise'
 };
@@ -675,7 +677,7 @@ class Shell {
     if (k === 'SECONDS') return String(Math.floor((Date.now() - this.t0) / 1000));
     const o = this.vars[k]; return o ? o.v : '';
   }
-  pfx() { const f = this.src && this.src[this.src.length - 1]; return f ? `${f.name}: ligne ${f.line}` : '-bash'; }
+  pfx() { const f = this.src && this.src[this.src.length - 1]; return f ? `${f.name} : ligne ${f.line} ` : '-bash'; }
   set(k, v, err) {
     const o = this.vars[k];
     if (o && o.ro) { err(`${this.pfx()}: ${k} : variable en lecture seule\n`); return false; }
@@ -918,18 +920,18 @@ class Shell {
   parse(toks) {
     const list = []; let pipe = [], cmd = { words: [], redirs: [] }; let pending = null;
     const endCmd = () => { if (cmd.words.length || cmd.redirs.length) pipe.push(cmd); cmd = { words: [], redirs: [] }; };
-    const endPipe = (sep, nl) => { endCmd(); if (pipe.length) list.push({ pipe, sep, bg: sep === '&' }); else if (sep !== null && !nl) throw new Error(`erreur de syntaxe près du symbole inattendu « ${sep} »`); pipe = []; };
+    const endPipe = (sep, nl) => { endCmd(); if (pipe.length) list.push({ pipe, sep, bg: sep === '&' }); else if (sep !== null && !nl) throw new Error(`erreur de syntaxe près du symbole inattendu « ${sep} »`); pipe = []; };
     for (let k = 0; k < toks.length; k++) {
       const t = toks[k];
       if (t.w) { if (pending) { pending.target = t.w; cmd.redirs.push(pending); pending = null; } else cmd.words.push(t.w); continue; }
-      if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.op === 'dup' ? '>&' : t.op} »`);
+      if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.op === 'dup' ? '>&' : t.op} »`);
       if (['>', '>>', '<', '&>', '&>>'].includes(t.op)) { pending = Object.assign({}, t); continue; }
       if (t.op === 'dup' || t.op === '<<') { cmd.redirs.push(t); continue; }
-      if (t.op === ';;') throw new Error('erreur de syntaxe près du symbole inattendu « ;; »');
-      if (t.op === '|') { if (!cmd.words.length) throw new Error('erreur de syntaxe près du symbole inattendu « | »'); endCmd(); continue; }
+      if (t.op === ';;') throw new Error('erreur de syntaxe près du symbole inattendu « ;; »');
+      if (t.op === '|') { if (!cmd.words.length) throw new Error('erreur de syntaxe près du symbole inattendu « | »'); endCmd(); continue; }
       endPipe(t.op, t.nl);
     }
-    if (pending) throw new Error('erreur de syntaxe près du symbole inattendu « newline »');
+    if (pending) throw new Error('erreur de syntaxe près du symbole inattendu « newline »');
     endPipe(null);
     return list;
   }
@@ -1221,18 +1223,18 @@ class Shell {
     if (BUILTIN[name]) return await BUILTIN[name](ctx, this);
     if (name.includes('/')) {
       let n; try { n = this.stat(name); } catch (e) { ctx.err(`${this.pfx()}: ${name}: ${e.message}\n`); return 127; }
-      if (n.t === 'd') { ctx.err(`${this.pfx()}: ${name}: est un dossier\n`); return 126; }
+      if (n.t === 'd') { ctx.err(`${this.pfx()}: ${name}\u00a0: est un dossier\n`); return 126; }
       if (!this.can(n, 1)) { ctx.err(`${this.pfx()}: ${name}: Permission non accordée\n`); return 126; }
       if (n.elf) { const b = name.split('/').pop(); if (CMDS[b]) return await CMDS[b](Object.assign(ctx, { argv: [b].concat(ctx.argv.slice(1)) }), this); return 0; }
       return await this.runScript(n.d, ctx, false, name);
     }
     if (CMDS[name]) {
       const p = this.findCmd(name);
-      if (!p) { ctx.err(`${this.pfx()}: ${name} : commande introuvable\n`); return 127; }
+      if (!p) { ctx.err(`${this.pfx()}: ${name}\u00a0: commande introuvable\n`); return 127; }
       return await CMDS[name](ctx, this);
     }
     if (this.findCmd(name)) { ctx.err(`${name}: commande non simulée dans cet environnement d'entraînement\n`); return 1; }
-    ctx.err(`${this.pfx()}: ${name} : commande introuvable\n`);
+    ctx.err(`${this.pfx()}: ${name}\u00a0: commande introuvable\n`);
     return 127;
   }
   async runScript(text, ctx, same, name) {
@@ -1388,7 +1390,7 @@ const BUILTIN = {
   async export(ctx, sh) {
     const a = ctx.argv.slice(1).filter(x => x !== '-n');
     if (!a.length || a[0] === '-p') { Object.keys(sh.vars).sort().forEach(k => { if (sh.vars[k].exp) ctx.out(`declare -x ${k}="${sh.vars[k].v}"\n`); }); return 0; }
-    for (const s of a) { const m = s.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s); if (!m) { ctx.err(`${sh.pfx()}: export: « ${s} » : identifiant non valable\n`); return 1; } if (m[2] !== undefined && !sh.set(m[1], m[2], ctx.err)) return 1; if (!sh.vars[m[1]]) sh.vars[m[1]] = { v: '', exp: true }; sh.vars[m[1]].exp = true; }
+    for (const s of a) { const m = s.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s); if (!m) { ctx.err(`${sh.pfx()}: export: « ${s} » : identifiant non valable\n`); return 1; } if (m[2] !== undefined && !sh.set(m[1], m[2], ctx.err)) return 1; if (!sh.vars[m[1]]) sh.vars[m[1]] = { v: '', exp: true }; sh.vars[m[1]].exp = true; }
     return 0;
   },
   async readonly(ctx, sh) {
@@ -1398,7 +1400,7 @@ const BUILTIN = {
     return 0;
   },
   async unset(ctx, sh) {
-    for (const k of ctx.argv.slice(1).filter(x => !x.startsWith('-'))) { if (sh.vars[k] && sh.vars[k].ro) { ctx.err(`${sh.pfx()}: unset: ${k} : unset impossible : variable en lecture seule\n`); return 1; } delete sh.vars[k]; }
+    for (const k of ctx.argv.slice(1).filter(x => !x.startsWith('-'))) { if (sh.vars[k] && sh.vars[k].ro) { ctx.err(`${sh.pfx()}: unset: ${k} : «\u00a0unset\u00a0» impossible : variable est en lecture seule\n`); return 1; } delete sh.vars[k]; }
     return 0;
   },
   async set(ctx, sh) {
@@ -1485,7 +1487,7 @@ const BUILTIN = {
       let j = t.startsWith('%') ? jobRef(sh, t) : sh.jobs.find(x => String(x.pid) === t);
       if (!j) {
         if (['1', '812', '2150', '2154'].includes(t)) { ctx.err(`${sh.pfx()}: kill: (${t}) - Opération non permise\n`); st = 1; continue; }
-        ctx.err(`${sh.pfx()}: kill: ${t} : ${t.startsWith('%') ? 'tâche inexistante' : 'processus inexistant'}\n`); st = 1; continue;
+        ctx.err(t.startsWith('%') ? `${sh.pfx()}: kill: ${t} : tâche inexistante\n` : `${sh.pfx()}: kill: (${t}) - Aucun processus ayant ce numéro\n`); st = 1; continue;
       }
       sh.jobs = sh.jobs.filter(x => x !== j);
       ctx.err(`[${j.id}]+  ${padr(sig === 'Complété' ? 'Complété' : 'Processus arrêté', 23)}${j.cmd}\n`);
@@ -2553,7 +2555,7 @@ const CMDS = {
     };
     for (const p of a) {
       let r; try { r = sh.walk(p, false); } catch (e) { if (!o.f) { ctx.err(`rm: impossible de supprimer '${p}': ${e.message}\n`); st = 1; } continue; }
-      if (!r.node) { if (!o.f) { ctx.err(`rm: impossible de supprimer '${p}': Aucun fichier ou dossier de ce type\n`); st = 1; } continue; }
+      if (!r.node) { if (!o.f) { ctx.err(`rm: impossible de supprimer '${p}': Aucun fichier ou dossier de ce nom\n`); st = 1; } continue; }
       if (/(^|\/)\.\.?\/?$/.test(p)) { ctx.err(`rm: refus de supprimer le répertoire « . » ou « .. » : « ${p} » ignoré\n`); st = 1; continue; }
       await del(p, r);
     }
@@ -2636,7 +2638,7 @@ const CMDS = {
     for (const [target, name] of pairs) {
       const r = sh.walk(name, false);
       if (r.node) { if (!o.f) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': Le fichier existe\n`); st = 1; continue; } delete r.parent.kids[r.name]; }
-      if (!r.parent || !sh.can(r.parent, 2)) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': ${r.parent ? 'Permission non accordée' : 'Aucun fichier ou dossier de ce type'}\n`); st = 1; continue; }
+      if (!r.parent || !sh.can(r.parent, 2)) { ctx.err(`ln: impossible de créer le lien ${o.s ? 'symbolique' : 'physique'} '${name}': ${r.parent ? 'Permission non accordée' : 'Aucun fichier ou dossier de ce nom'}\n`); st = 1; continue; }
       if (o.s) { r.parent.kids[r.name] = node('l', { tgt: target }); if (o.v) ctx.out(`'${name}' -> '${target}'\n`); continue; }
       let tn; try { tn = sh.stat(target); } catch (e) { ctx.err(`ln: impossible d'accéder à '${target}': ${e.message}\n`); st = 1; continue; }
       if (tn.t === 'd') { ctx.err(`ln: ${target} : lien physique non permis pour un répertoire\n`); st = 1; continue; }
@@ -3418,7 +3420,7 @@ async function findCmd(ctx, sh) {
     return l;
   }
   let expr = () => true;
-  try { if (toks.length) { expr = orExpr(); if (p < toks.length) throw new Error(`find: argument inattendu « ${toks[p]} »`); } }
+  try { if (toks.length) { expr = orExpr(); if (p < toks.length) throw new Error(`find: argument inattendu « ${toks[p]} »`); } }
   catch (e) { ctx.err((e.message.startsWith('find') ? '' : 'find: ') + e.message + '\n'); return 1; }
   let st = 0;
   const devOf = p => { let d = '/dev/sda1'; const parts = p.split('/').filter(Boolean); for (let i = 0; i <= parts.length; i++) { try { const nn = sh.stat('/' + parts.slice(0, i).join('/')); if (nn.mnt) d = nn.mnt.dev; } catch (e) { } } return d; };
@@ -3661,7 +3663,7 @@ const TIPS = [
   ['[Tab] complète', 'Tapez le début d\'un nom puis [Tab]. Deux fois si plusieurs choix : bash les liste. Moins de fautes de frappe, et vous voyez tout de suite si le chemin existe.'],
   ['↑ et ↓', 'Remontent l\'historique. Corrigez la commande précédente au lieu de tout retaper.'],
   ['[Ctrl]+[c] quand ça bloque', 'Une commande attend sans rien dire ? Souvent cat, grep ou wc sans fichier : ils lisent le clavier. [Ctrl]+[c] arrête, [Ctrl]+[d] termine la saisie.'],
-  ['Lisez le message d\'erreur', 'Il dit presque toujours quoi faire : « Aucun fichier ou dossier de ce type » = chemin faux (vérifiez avec pwd et ls), « Permission non accordée » = droits.'],
+  ['Lisez le message d\'erreur', 'Il dit presque toujours quoi faire : « Aucun fichier ou dossier de ce nom » = chemin faux (vérifiez avec pwd et ls), « Permission non accordée » = droits.'],
   ['pwd avant de supprimer', 'rm est définitif. Vérifiez où vous êtes, et testez d\'abord le motif avec ls : ls *.bak avant rm *.bak.'],
   ['Quotes autour des motifs', 'find -name "*.txt" et grep \'^Durand\' : sans quotes, le shell remplace * avant que la commande le voie.'],
   ['Pas d\'espace autour du =', 'ville=Nantes fonctionne. ville = Nantes lance une commande nommée ville.'],
@@ -4026,7 +4028,7 @@ C.push({ id: 'c6', t: "6. Les fichiers et l'arborescence", html: H`
 <tr><td><c>rmdir dossier</c></td><td>supprime un dossier <b>vide</b> seulement</td></tr>
 </tbody></table>
 <pre>$ mkdir projet/2026/janvier
-mkdir: impossible de créer le répertoire « projet/2026/janvier »: Aucun fichier ou dossier de ce type
+mkdir: impossible de créer le répertoire « projet/2026/janvier »: Aucun fichier ou dossier de ce nom
 $ mkdir -p projet/2026/janvier      # -p crée projet puis 2026 puis janvier</pre>
 
 <h3>Lister : ls et ses options</h3>
@@ -4769,6 +4771,8 @@ function measureCols() {
   const w = sp.getBoundingClientRect().width / 20; sp.remove();
   sh.cols = Math.max(30, Math.floor((term.clientWidth - 30) / (w || 9)));
   sh.rows = termRows();
+  /* iPhone : le champ reste en 16 px (sinon Safari zoome) mais est réduit à l'échelle du terminal. */
+  document.documentElement.style.setProperty('--ik', (parseFloat(getComputedStyle(term).fontSize) || 16) / 16);
 }
 const ro = new ResizeObserver(() => { measureCols(); if (sh.editor) drawVim(); }); ro.observe(term);
 
