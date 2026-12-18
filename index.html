@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>/* iPhone/iPad : Safari zoome tout seul sur un champ de moins de 16 px et ne dézoome plus. maximum-scale bloque ce zoom automatique ; iOS laisse quand même zoomer avec deux doigts. */if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){const m=document.querySelector("meta[name=viewport]");m.content+=", maximum-scale=1";}</script>
 <title>Labo Linux</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Labo Linux">
@@ -2570,15 +2571,19 @@ const CMDS = {
     ctx.out(month(y, m).join('\n').replace(/\n+$/, '') + '\n'); return 0;
   },
   async who(ctx, sh) {
-    const a = ctx.argv.slice(1); const H = a.some(x => /^-\w*H/.test(x)), q = a.some(x => /^-\w*q/.test(x)), me = a.includes('am') || a.includes('-m');
+    const a = ctx.argv.slice(1);
+    for (const x of a) { if (/^-[^-]/.test(x)) { const bad = [...x.slice(1)].find(c => !'abdlmpqrstuwHT'.includes(c)); if (bad) { ctx.err(`who : option invalide -- '${bad}'\nSaisissez « who --help » pour plus d'informations.\n`); return 1; } } else if (/^--./.test(x) && !['--heading', '--count', '--users', '--mesg', '--writable', '--all', '--short', '--boot', '--lookup'].includes(x)) { ctx.err(`who : option non reconnue « ${x} »\nSaisissez « who --help » pour plus d'informations.\n`); return 1; } }
+    const fl = a.filter(x => /^-[^-]/.test(x)).join('') + a.filter(x => x.startsWith('--')).map(x => ({ '--heading': 'H', '--count': 'q', '--users': 'u', '--mesg': 'T', '--writable': 'T', '--all': 'abdlprtTu', '--boot': 'b' })[x] || '').join('');
+    if (fl.includes('b') && !/[aqu]/.test(fl) && /^[-bH]*$/.test(fl)) { ctx.out(`${fl.includes('H') ? 'NOM      LIGNE        HEURE            COMMENTAIRE\n' : ''}         démarrage système ${fmtDate('%Y-%m-%d %H:%M', new Date(sh.t0 - 3 * 864e5))}\n`); return 0; }
+    const T = /[Tw]/.test(fl); const H = fl.includes('H'), q = fl.includes('q'), me = a.includes('am') || a.includes('-m');
     const d = new Date(sh.t0 - 60000); const dt = `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())} ${z2(d.getHours())}:${z2(d.getMinutes())}`;
     const d2 = new Date(sh.t0 - 3 * 3600e3); const dt2 = `${d2.getFullYear()}-${z2(d2.getMonth() + 1)}-${z2(d2.getDate())} ${z2(d2.getHours())}:${z2(d2.getMinutes())}`;
     let rows = [[USER, 'pts/0', dt, '(10.0.0.42)', '  .  ', 2140], ['paul', 'pts/1', dt2, '(10.0.0.57)', '01:02', 1890]];
-    const u = a.some(x => /^-\w*u/.test(x));
+    const u = fl.includes('u');
     if (q) { ctx.out(`${USER} paul\n# utilisateurs=2\n`); return 0; }
     if (me) rows = rows.slice(0, 1);
-    if (H) ctx.out(u ? 'NOM      LIGNE        HEURE            INACTIF     PID COMMENTAIRE\n' : 'NOM      LIGNE        HEURE            COMMENTAIRE\n');
-    for (const r of rows) ctx.out(`${padr(r[0], 8)} ${padr(r[1], 12)} ${r[2]}${u ? ' ' + padr(r[4], 6) + ' ' + pad(r[5], 10) : ''} ${r[3]}\n`);
+    if (H) ctx.out(`NOM      ${T ? '  ' : ''}LIGNE        HEURE            ${u ? 'INACTIF     PID ' : ''}COMMENTAIRE\n`);
+    for (const r of rows) ctx.out(`${padr(r[0], 8)} ${T ? '+ ' : ''}${padr(r[1], 12)} ${r[2]}${u ? ' ' + padr(r[4], 6) + ' ' + pad(r[5], 10) : ''} ${r[3]}\n`);
     return 0;
   },
   async w(ctx, sh) { ctx.out(` ${fmtDate('%T', new Date())} up 3 days,  2 users,  load average: 0,02, 0,04, 0,00\nUTIL.    TTY      DE               LOGIN@   IDLE   JCPU   PCPU QUOI\nstagiair pts/0    10.0.0.42        ${fmtDate('%H:%M', new Date(sh.t0))}    0.00s  0.05s  0.00s w\npaul     pts/1    10.0.0.57        ${fmtDate('%H:%M', new Date(sh.t0 - 3 * 3600e3))}    1:02m  0.02s  0.02s -bash\n`); return 0; },
