@@ -6,7 +6,7 @@
 <title>Labo Linux</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Labo Linux">
-<meta name="theme-color" content="#d70a53">
+<meta name="theme-color" content="#202225">
 <style>
 @font-face {
   font-family: 'Inter';
@@ -99,14 +99,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 code,kbd{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:light-dark(#f0ece5,#2b2d31);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 #app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:env(safe-area-inset-top,0px)}
-header{display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--red);color:#fff;flex-wrap:wrap}
+header{display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:20px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
 header .sub{font-size:13px;opacity:.85}
 .prog{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px;font-weight:600}
-.bar{width:120px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
-.bar i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
-#reset{background:transparent;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 12px;font-size:14px;min-height:36px}
-#reset.warn{background:#fff;color:var(--red);font-weight:700}
+.bar{width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+#reset{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;min-height:36px}
+#reset.warn{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
 main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-height:0}
 /* terminal */
 #termwrap{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--term);min-height:0;color-scheme:dark}
