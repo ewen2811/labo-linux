@@ -2575,9 +2575,15 @@ const CMDS = {
   async id(ctx, sh) {
     const u = ctx.argv.slice(1).find(x => !x.startsWith('-'));
     if (u && u !== USER) { if (u === 'root') { ctx.out('uid=0(root) gid=0(root) groupes=0(root)\n'); return 0; } if (u === 'paul') { ctx.out('uid=1001(paul) gid=1001(paul) groupes=1001(paul),100(users)\n'); return 0; } ctx.err(`id: '${u}' : utilisateur inexistant\n`); return 1; }
-    if (ctx.argv.includes('-u')) { ctx.out(ctx.argv.includes('-n') ? USER + '\n' : '1000\n'); return 0; }
-    if (ctx.argv.includes('-g')) { ctx.out(ctx.argv.includes('-n') ? USER + '\n' : '1000\n'); return 0; }
-    if (ctx.argv.includes('-G')) { ctx.out(ctx.argv.includes('-n') ? GROUPS.map(g => g[0]).join(' ') + '\n' : GROUPS.map(g => g[1]).join(' ') + '\n'); return 0; }
+    const fl = ctx.argv.slice(1).filter(x => /^-[a-zA-Z]+$/.test(x)).join('').replace(/-/g, '');
+    const bad = fl.replace(/[ugGnrz]/g, '');
+    if (bad) { ctx.err(`id : option invalide -- '${bad[0]}'\nSaisissez « id --help » pour plus d'informations.\n`); return 1; }
+    const nm = fl.includes('n'), sel = (fl.match(/[ugG]/g) || []);
+    if (sel.length > 1) { ctx.err("id : impossible d'afficher plus d'un choix\n"); return 1; }
+    if (nm && !sel.length) { ctx.err("id : impossible d'afficher seulement les noms ou les ID réels dans le format par défaut\n"); return 1; }
+    if (sel[0] === 'u') { ctx.out(nm ? USER + '\n' : '1000\n'); return 0; }
+    if (sel[0] === 'g') { ctx.out(nm ? USER + '\n' : '1000\n'); return 0; }
+    if (sel[0] === 'G') { ctx.out(nm ? GROUPS.map(g => g[0]).join(' ') + '\n' : GROUPS.map(g => g[1]).join(' ') + '\n'); return 0; }
     ctx.out(`uid=1000(${USER}) gid=1000(${USER}) groupes=${GROUPS.map(g => `${g[1]}(${g[0]})`).join(',')}\n`); return 0;
   },
   async groups(ctx) { ctx.out(GROUPS.map(g => g[0]).join(' ') + '\n'); return 0; },
@@ -3106,14 +3112,14 @@ const PARTS = [
 { t: 'Premiers pas', ch: 'ch. 3 · tty, logname, id, who, passwd, date, cal', q: [
   { l: 1, q: 'Affichez le nom de votre terminal, puis votre nom de connexion.', h: 'Deux commandes de 3 et 7 lettres.', s: ['tty', 'logname'], c: (r, sh) => sh.hist.some(h => /^\s*tty\b/.test(h)) && sh.hist.some(h => /^\s*(logname|whoami)\b/.test(h)) },
   { l: 1, q: 'Affichez votre UID, votre GID et vos groupes.', h: 'Une commande de 2 lettres.', s: ['id'], c: r => ran(r, 'id', a => !a) },
-  { l: 1, q: 'Quel est le nom de votre groupe principal ?', h: 'Regardez la partie gid=… de la commande id.', s: ['id'], a: /^stagiaire$/i },
+  { l: 1, q: 'Quel est le nom de votre groupe principal ?', h: 'Regardez la partie gid=… de la commande id : le nom est entre parenthèses, après le numéro.', s: ['id', 'ou : id -gn'], a: /^(gid\s*=\s*)?(1000\s*)?\(?\s*stagiaire\s*\)?$/i },
   { l: 1, q: 'Affichez les utilisateurs connectés <b>avec les en-têtes de colonnes</b>.', h: 'Option -H.', s: ['who -H'], c: r => /^NOM\s+LIGNE\s+HEURE/m.test(r.out) },
   { l: 1, q: 'Affichez seulement le résumé des connectés : leurs noms et leur nombre.', h: 'Option -q (quick).', s: ['who -q'], c: r => /# utilisateurs=\d/.test(r.out) },
   { l: 2, q: "Affichez l'état de votre mot de passe.", h: 'passwd avec une option majuscule.', s: ['passwd -S'], c: r => /^stagiaire P \d{4}-/m.test(r.out) },
   { l: 2, q: 'Affichez la date sous la forme <i>Nous sommes le vendredi 18 décembre 2026, il est 15:42</i>.', h: 'date +"…" avec %A, %d, %B, %Y, %H, %M. Les guillemets protègent les espaces.', s: ['date +"Nous sommes le %A %d %B %Y, il est %H:%M"'], c: r => ran(r, 'date', a => /%A/.test(a) && /%B/.test(a) && /%H/.test(a) && /%M/.test(a) && /%d/.test(a)) },
   { l: 2, q: 'Affichez la date au format <i>2026-12-18</i>.', h: '%Y, %m et %d séparés par des tirets (ou %F).', s: ['date +%Y-%m-%d'], c: r => /^\d{4}-\d\d-\d\d$/m.test(r.out) && ran(r, 'date') },
-  { l: 2, q: 'Avec cal, combien de jours compte février 2028 ?', h: 'cal MOIS ANNÉE', s: ['cal 2 2028'], a: /^29$/ },
-  { l: 2, q: 'Quel jour de la semaine était le 14 juillet 1789 ?', h: 'cal 7 1789 puis lisez la colonne.', s: ['cal 7 1789'], a: /^mardi$/i },
+  { l: 2, q: 'Avec cal, combien de jours compte février 2028 ?', h: 'cal MOIS ANNÉE', s: ['cal 2 2028'], a: /^29( jours)?$/i },
+  { l: 2, q: 'Quel jour de la semaine était le 14 juillet 1789 ?', h: 'cal 7 1789 puis lisez la colonne.', s: ['cal 7 1789'], a: /^(le |un |c'etait (un |le )?)?mardi( 14 juillet 1789)?$/i },
   { l: 3, q: 'Affichez le nombre de secondes écoulées depuis le 1er janvier 1970. ◆', h: 'Format %s de date (hors support, voir man date).', s: ['date +%s'], c: r => ran(r, 'date', a => a.includes('%s')) }
 ]},
 { t: "Le shell, l'historique et l'aide", ch: 'ch. 4 et 5 · history, !!, variables, man', q: [
@@ -3164,7 +3170,7 @@ const PARTS = [
   { l: 1, q: 'Affichez les 3 premières lignes de contacts.txt.', h: 'head -n', s: ['head -n 3 contacts.txt'], c: r => ran(r, 'head', a => /3/.test(a) && a.includes('contacts')) },
   { l: 2, q: 'Affichez journal.log à partir de la ligne 8 jusqu\'à la fin.', h: 'tail -n +N', s: ['tail -n +8 journal.log'], c: r => ran(r, 'tail', a => /\+8/.test(a)) },
   { l: 2, q: 'Affichez uniquement les lignes 2 à 4 de contacts.txt.', h: 'head puis tail, reliés par un tube |', s: ['head -n 4 contacts.txt | tail -n 3'], c: r => r.out.trim() === 'martin Sophie 0298451236\nDurand Luc 0387452169\nBernard Alice 0478512396' },
-  { l: 1, q: 'Combien de lignes compte contacts.txt ? (le fichier d\'origine)', h: 'wc -l', s: ['wc -l contacts.txt'], a: /^12$/ },
+  { l: 1, q: 'Combien de lignes compte contacts.txt ? (le fichier d\'origine)', h: 'wc -l', s: ['wc -l contacts.txt'], a: /^12( lignes)?$/i },
   { l: 2, q: 'Copiez contacts.txt en contacts2.txt, ajoutez-y une ligne, puis affichez les différences entre les deux fichiers.', h: 'cp, echo … >>, puis diff', s: ['cp contacts.txt contacts2.txt', 'echo "Nouveau Contact 0600000000" >> contacts2.txt', 'diff contacts.txt contacts2.txt'], c: r => ran(r, 'diff') && /^\d+a\d+/m.test(r.out) || ran(r, 'diff') && /^\d+c\d+/m.test(r.out) }
 ]},
 { t: 'Les liens', ch: 'ch. 9 · ln, ln -s, inodes', intro: 'Travaillez dans ~/labo.', q: [
@@ -3204,7 +3210,7 @@ const PARTS = [
   { l: 2, q: 'Retirez le droit d\'écriture sur courses.txt pour tout le monde, puis essayez d\'y ajouter une ligne.', h: 'chmod a-w (ou -w), puis echo … >>', s: ['chmod a-w courses.txt', 'echo test >> courses.txt     # Permission non accordée'], c: (r, sh) => { const n = node(sh, L + '/courses.txt'); return n && !(n.mode & 0o222) && /courses\.txt/.test(r.line) && /Permission/.test(r.err); } }
 ]},
 { t: 'Processus, redirections et tubes', ch: 'ch. 12', q: [
-  { l: 1, q: 'Affichez vos processus au format complet. Quel est le PID de votre bash ?', h: 'ps -f, colonne PID de la ligne -bash.', s: ['ps -f'], a: /^2154$/ },
+  { l: 1, q: 'Affichez vos processus au format complet. Quel est le PID de votre bash ?', h: 'ps -f, colonne PID de la ligne -bash.', s: ['ps -f'], a: /^(pid\s*:?\s*)?2154$/i },
   { l: 2, q: 'Lancez <b>sleep 300</b> en arrière-plan, puis <b>sleep 400</b>. Affichez les tâches avec leurs PID.', h: '& à la fin, puis jobs -l', s: ['sleep 300 &', 'sleep 400 &', 'jobs -l'], c: r => ran(r, 'jobs', a => opt(a, 'l')) && /sleep 300[\s\S]*sleep 400/.test(r.out) },
   { l: 2, q: 'Arrêtez la tâche n°1 avec son numéro de tâche, puis l\'autre avec son PID.', h: 'kill %1, puis kill PID', s: ['kill %1', 'kill -15 <PID>'], c: r => ran(r, 'kill', a => /(^| )\d{3,}/.test(a)) },
   { l: 2, q: 'Lancez <b>sleep 500</b> au premier plan, suspendez-le ([Ctrl]+[z]), relancez-le en arrière-plan, ramenez-le au premier plan, puis interrompez-le ([Ctrl]+[c]).', h: 'Ctrl+Z, bg %1, fg %1, Ctrl+C', s: ['sleep 500', '[Ctrl]+[z]', 'bg %1', 'fg %1', '[Ctrl]+[c]'], c: r => ran(r, 'fg') && /\^C/.test(r.err) },
