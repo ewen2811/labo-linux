@@ -112,7 +112,7 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-h
 /* terminal */
 #inp.secret{color:transparent;text-shadow:none}
 #vim{display:none;white-space:pre;overflow:hidden;line-height:1.45}#term.vimon #vim{display:block}#term.vimon #out,#term.vimon #inline{position:absolute;left:-9999px;top:0;height:1px;overflow:hidden}#term.vimon{overflow:hidden}
-#vim .cur{background:#e6e6e3;color:#1d1f21}#vim .b{font-weight:700}#vim .u{text-decoration:underline}#vim .so{background:#e6e6e3;color:#1d1f21}#vim .nt{color:#5f87ff}#vim .nu{color:#b5a043}#vim .er{background:#c0392b;color:#fff}#vim .md{font-weight:700}#vim .hl{background:#b58900;color:#1d1f21}#vim .mo{color:#4cc38a}
+#vim .cur{background:#e6e6e3;color:#1d1f21}#inline .so{background:#e6e6e3;color:#1d1f21}#inline .cur{background:#e6e6e3}#vim .b{font-weight:700}#vim .u{text-decoration:underline}#vim .so{background:#e6e6e3;color:#1d1f21}#vim .nt{color:#5f87ff}#vim .nu{color:#b5a043}#vim .er{background:#c0392b;color:#fff}#vim .md{font-weight:700}#vim .hl{background:#b58900;color:#1d1f21}#vim .mo{color:#4cc38a}
 #termwrap{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--term);min-height:0;color-scheme:dark}
 #cur{display:none}
 #term{grid-row:2;overflow-y:auto;padding:12px 14px 20px;font:15px/1.45 'JetBrains Mono',ui-monospace,monospace;color:var(--tink);white-space:pre-wrap;word-break:break-word;cursor:text;-webkit-overflow-scrolling:touch}
@@ -2217,13 +2217,14 @@ class Pager {
     this.done = new Promise(r => { this.finish = r; });
   }
   get page() { return Math.max(1, this.rows - 1); }
+  flags() { return this.ci === 'I' || (this.ci === 'i' && this.pat === this.pat.toLowerCase()) ? 'i' : ''; }
   layout(W) { if (W === this.W) return; const f = this.lines.length ? this.top / this.lines.length : 0; this.lines = this.src(W); this.W = W; this.top = Math.round(f * this.lines.length); this.clamp(); }
   maxTop() { return Math.max(0, this.lines.length - this.page); }
   clamp() { this.top = Math.max(0, Math.min(this.top, this.maxTop())); if (this.top >= this.maxTop()) this.seenEnd = true; }
   close() { if (this.closed) return; this.closed = true; this.finish(); }
   key(k) { this.q = this.q.then(() => this._key(k)).catch(() => { }); return this.q; }
   search(dir, from) {
-    let re; try { re = new RegExp(this.pat); } catch (e) { this.msg = 'Invalid pattern  (press RETURN)'; this.wait = true; return; }
+    let re; try { re = new RegExp(this.pat, this.flags()); } catch (e) { this.msg = 'Invalid pattern  (press RETURN)'; this.wait = true; return; }
     const n = this.lines.length;
     for (let i = from; dir > 0 ? i < n : i >= 0; i += dir) if (re.test(plainOf(this.lines[i]))) { this.top = i; this.clamp(); return; }
     this.msg = 'Pattern not found  (press RETURN)'; this.wait = true;
@@ -2269,7 +2270,7 @@ class Pager {
   }
   render(rows, cols) {
     this.rows = rows; this.layout(cols);
-    let re = null; if (this.pat) { try { re = new RegExp(this.pat, 'g'); } catch (e) { } }
+    let re = null; if (this.pat) { try { re = new RegExp(this.pat, 'g' + this.flags()); } catch (e) { } }
     const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     const html = [];
     for (let i = 0; i < this.page; i++) {
@@ -2298,6 +2299,125 @@ async function runPager(sh, pager) {
 }
 function lessPrompt(name) {
   return p => p.atEnd ? '(END)' : p.first && name ? name : ':';
+}
+
+/* ------------------------------------------------------------------ more (util-linux 2.41 de Debian 13, messages en français)
+   Contrairement à less, more écrit dans le défilement normal du terminal : seule l'invite --Plus-- est remplacée à chaque touche. */
+const MORE_HELP = "La plupart des commandes précédées optionnellement par un argument entier k. Par défaut entre crochets.\nL'étoile «\u00a0*\u00a0» indique que l'argument devient le nouveau défaut.\n" + '-'.repeat(79) + "\n<espace>                 afficher les prochaines N lignes de texte\n                                [taille actuelle d'écran]\nz                        afficher les prochaines N lignes de texte\n                                [taille actuelle d'écran]*\n<entrée>                 afficher les prochaines N lignes de texte [1]*\nd ou ctrl-D              défiler N lignes [taille actuelle de défilement, initialement 11]*\nq ou Q ou <interrupt>    quitter more\ns                        escamoter vers l'avant N lignes de texte [1]\nf                        escamoter vers l'avant N écrans pleins de texte [1]\nb ou ctrl-B              escamoter vers l'arrière N écrans pleins de texte [1]\n'                        aller à l'endroit où la recherche précédente a débuté\n=                        afficher le numéro de la ligne actuelle\n/<expression régulière>  chercher la N-ième occurrence de l'expression régulière [1]\nn                        chercher la N-ième occurrence de la dernière expression régulière [1]\n!<cmd> ou :!<cmd>        exécuter <cmd> dans un sous interpréteur\nv                        lancer /usr/bin/vi à la ligne actuelle\nctrl-L                   réafficher l'écran\n:n                       aller au N-ième prochain fichier [1]\n:p                       aller au N-ième fichier précédant [1]\n:f                       afficher le nom du fichier actuel et le numéro de ligne\n.                        répéter la commande précédente\n" + '-'.repeat(79) + '\n';
+class MoreView {
+  constructor() { this.inline = true; this.html = ''; this.keys = []; this.waiters = []; this.onChange = null; }
+  key(k) { const w = this.waiters.shift(); if (w) w(k); else this.keys.push(k); return Promise.resolve(); }
+  next() { return this.keys.length ? Promise.resolve(this.keys.shift()) : new Promise(r => this.waiters.push(r)); }
+  set(html) { this.html = html; if (this.onChange) this.onChange(); }
+  render() { return { inline: this.html }; }
+}
+async function moreRun(ctx, sh, docs, opt = {}) {
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const cols = Math.max(20, sh.cols || 80), multi = docs.length > 1;
+  // flux de lignes affichées : { t: texte, f: n° de fichier, ln: n° de ligne dans le fichier, b: octets lus après cette ligne }
+  const L = [], start = [];
+  docs.forEach((d, fi) => {
+    start[fi] = L.length;
+    if (multi) for (const t of ['::::::::::::::', d.name, '::::::::::::::']) L.push({ t, f: fi, ln: 0, b: 0 });
+    const raw = d.text.endsWith('\n') ? d.text.slice(0, -1).split('\n') : d.text ? d.text.split('\n') : [];
+    let b = 0, prevBlank = false;
+    raw.forEach((line, i) => {
+      b += bytes(line) + 1; const t = line.replace(/\t/g, '        ');
+      if (opt.s && !t.length && prevBlank) return; prevBlank = !t.length;
+      if (!t.length) { L.push({ t: '', f: fi, ln: i + 1, b }); return; }
+      for (let k = 0; k < t.length; k += cols) L.push({ t: t.slice(k, k + cols), f: fi, ln: i + 1, b: k + cols >= t.length ? b : 0 });
+    });
+  });
+  if (!ctx.tty) { ctx.out(L.map(x => x.t + '\n').join('')); return 0; }
+  const page = opt.lines || Math.max(1, (sh.rows || 24) - 1);
+  let pos = 0, scroll = 11, pat = null, searchStart = 0;
+  const show = n => { const f = pos < L.length ? L[pos].f : 0; let end = Math.min(L.length, pos + n); for (let i = pos; i < end; i++) if (L[i].f !== f) { end = i; break; } if (end > pos) ctx.out(L.slice(pos, end).map(x => x.t + '\n').join('')); pos = end; };
+  show(page);
+  if (pos >= L.length) return 0;
+  const view = new MoreView(); sh.editor = view; if (sh.onEditor) sh.onEditor(view);
+  const fileOf = () => L[Math.max(0, pos - 1)].f;
+  const lineNo = () => { for (let i = pos - 1; i >= 0; i--) if (L[i].ln) return L[i].ln; return 0; };
+  const prompt = (extra) => {
+    if (extra) { view.set((extra.so ? `<span class="so">${esc(extra.t)}</span>` : esc(extra.t)) + '<span class="cur"> </span>'); return; }
+    const fi = fileOf(), d = docs[fi];
+    let s = '--Plus--';
+    const endOfFile = pos >= L.length || L[pos].f !== fi;
+    if (endOfFile && fi + 1 < docs.length) s += `(Prochain fichier\u00a0: ${docs[fi + 1].name})`;
+    else if (d.size) { let b = 0; for (let i = pos - 1; i >= start[fi]; i--) if (L[i].b) { b = L[i].b; break; } s += `(${Math.floor(b * 100 / d.size)}%)`; }
+    if (opt.d) s += "[Appuyer sur la barre d'espacement pour continuer, «\u00a0q\u00a0» pour quitter.]";
+    view.set(`<span class="so">${esc(s)}</span><span class="cur"> </span>`);
+  };
+  const readLine = async (p) => {
+    let buf = '';
+    for (;;) {
+      view.set(`${esc(p + buf)}<span class="cur"> </span>`);
+      const k = await view.next();
+      if (k === '<CR>') return buf;
+      if (k === '<Esc>' || k === '<C-c>') return null;
+      if (k === '<BS>') { if (!buf) return null; buf = buf.slice(0, -1); continue; }
+      if (k.length === 1) buf += k;
+    }
+  };
+  const search = (from, n) => {
+    let re; try { re = new RegExp(pat); } catch (e) { return -2; }
+    let hits = 0;
+    for (let i = from; i < L.length; i++) if (L[i].ln && re.test(L[i].t) && ++hits >= n) return i;
+    return -1;
+  };
+  try {
+    let count = '', msg = null;
+    for (;;) {
+      if (pos >= L.length) break;
+      prompt(msg); msg = null;
+      const k = await view.next();
+      if (/^[0-9]$/.test(k)) { count += k; continue; }
+      const N = count ? +count : 0; count = '';
+      if (k === 'q' || k === 'Q' || k === '<C-c>') break;
+      else if (k === ' ') show(N || page);
+      else if (k === 'z') { show(N || page); }
+      else if (k === '<CR>' || k === '<Down>') show(N || 1);
+      else if (k === 'd' || k === '<C-d>') { if (N) scroll = N; show(scroll); }
+      else if (k === 's') { const n = N || 1; pos = Math.min(L.length, pos + n); ctx.out(`\n… escamotage de ${n}\u00a0ligne${n > 1 ? 's' : ''}\n\n`); show(page - 1); }
+      else if (k === 'f' || k === '<PageDown>') { const n = (N || 1) * page; pos = Math.min(L.length, pos + n); ctx.out(`\n… escamotage de ${n}\u00a0ligne${n > 1 ? 's' : ''}\n\n`); show(page - 1); }
+      else if (k === 'b' || k === '<C-b>' || k === '<PageUp>') {
+        if (docs[fileOf()].stdin) continue;
+        const n = N || 1; pos = Math.max(start[fileOf()], pos - page * (n + 1)); ctx.out(`\n… reculé de ${n}\u00a0page${n > 1 ? 's' : ''}\n\n`); show(page - 1);
+      }
+      else if (k === '=') msg = { t: String(lineNo()) };
+      else if (k === '/' || k === 'n') {
+        if (k === '/') { const p = await readLine('/'); if (p === null) continue; if (p) pat = p; }
+        if (pat === null) { msg = { t: "Pas d'expression rationnelle précédente", so: 1 }; continue; }
+        searchStart = pos;
+        const i = search(pos, N || 1);
+        if (i === -2) { msg = { t: 'mauvaise expression rationnelle', so: 1 }; continue; }
+        if (i < 0) { msg = { t: 'Motif introuvable', so: 1 }; continue; }
+        ctx.out('\n… escamotage\n'); pos = Math.max(start[L[i].f], i - 2); show(page - 1);
+      }
+      else if (k === "'") { if (pat !== null) { ctx.out('\n… escamotage\n'); pos = searchStart; show(page - 1); } }
+      else if (k === ':') {
+        const c = await view.next();
+        if (c === 'f') msg = { t: `«\u00a0${docs[fileOf()].name}\u00a0» ligne\u00a0${lineNo()}` };
+        else if (c === 'n' || c === 'p') {
+          const fi = fileOf(), t = c === 'n' ? fi + (N || 1) : fi - (N || 1);
+          if (t < 0) { msg = { t: 'Pas de fichier précédent', so: 1 }; continue; }
+          if (t >= docs.length) break;
+          ctx.out(`\n… Escamotage ${c === 'n' ? 'vers' : 'arrière vers'} le fichier ${docs[t].name}\n\n`); pos = start[t]; show(page - 1);
+        }
+        else if (c === 'q' || c === 'Q') break;
+      }
+      else if (k === 'h' || k === '?') { ctx.out('\n' + MORE_HELP); }
+      else if (k === '<C-l>') { }
+      else if (k === 'v') {
+        const d = docs[fileOf()];
+        if (d.stdin) continue;
+        const ln = lineNo(); ctx.out(`vi +${ln} ${d.name}\n`);
+        await CMDS.vi(Object.assign({}, ctx, { argv: ['vi', '+' + ln, d.name] }), sh);
+        sh.editor = view; if (sh.onEditor) sh.onEditor(view);
+      }
+      else if (opt.d && !/^<(Up|Left|Right|Esc|Tab|BS)>$/.test(k)) msg = { t: "[Appuyer sur «\u00a0h\u00a0» pour obtenir les instructions.]" };
+    }
+  } finally { sh.editor = null; if (sh.onEditor) sh.onEditor(null); }
+  return 0;
 }
 
 const CMDS = {
@@ -2546,10 +2666,28 @@ const CMDS = {
     }
     return st;
   },
-  async more(ctx, sh) { { const ds = ctx.argv.slice(1).filter(x => !x.startsWith('-') && (() => { try { return sh.stat(x).t === 'd'; } catch (e) { return false; } })()); if (ds.length) { for (const d of ds) ctx.out(`\n*** ${d} : répertoire ***\n\n`); ctx.argv = ctx.argv.filter(x => !ds.includes(x)); if (ctx.argv.length < 2) return 0; } } return await CMDS.cat(Object.assign(ctx, { argv: ['cat'].concat(ctx.argv.slice(1).filter(x => !x.startsWith('-') && !x.startsWith('+'))) }), sh); },
+  async more(ctx, sh) {
+    const args = ctx.argv.slice(1), files = [], opt = {};
+    for (let i = 0; i < args.length; i++) { const x = args[i]; if (x === '--help') { ctx.out("\nUtilisation :\n more [options] <fichier> …\n\nUn filtre pour paginer du texte écran par écran.\n"); return 0; } if (x === '-n' || x === '--lines') { opt.lines = Math.max(1, +args[++i] || 0) || undefined; continue; } if (/^-\d+$/.test(x)) { opt.lines = +x.slice(1) || undefined; continue; } if (x === '--silent') { opt.d = 1; continue; } if (x === '--squeeze') { opt.s = 1; continue; } if (/^-[dlfpcsu]+$/.test(x)) { if (x.includes('d')) opt.d = 1; if (x.includes('s')) opt.s = 1; continue; } if (/^\+/.test(x) || /^--(logical|no-pause|print-over|clean-print|plain)$/.test(x)) continue; if (x.startsWith('-') && x !== '-') { ctx.err(`more : option invalide -- '${x.replace(/^-+/, '')[0]}'\nExécutez «\u00a0more --help\u00a0» pour obtenir des renseignements complémentaires.\n`); return 1; } files.push(x); }
+    const docs = []; let st = 0;
+    if (!files.length) {
+      if (ctx.stdin === null || ctx.stdin === undefined) { ctx.err("more : mauvaise utilisation\nExécutez «\u00a0more --help\u00a0» pour obtenir des renseignements complémentaires.\n"); return 1; }
+      docs.push({ name: '', text: await ctx.readAll(), size: 0, stdin: true });
+    }
+    for (const f of files) {
+      let n = null; try { n = sh.stat(f); } catch (e) { }
+      if (!n) { ctx.err(`more: impossible d'ouvrir ${f}: Aucun fichier ou dossier de ce nom\n`); st = 1; continue; }
+      if (n.t === 'd') { ctx.out(`\n*** ${f}\u00a0: répertoire ***\n\n`); continue; }
+      let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`more: impossible d'ouvrir ${f}: Permission non accordée\n`); st = 1; continue; }
+      docs.push({ name: f, text: t, size: bytes(t) });
+    }
+    if (docs.length) await moreRun(ctx, sh, docs, opt);
+    return st;
+  },
   async less(ctx, sh) {
     const files = ctx.argv.slice(1).filter(x => !x.startsWith('-') && !x.startsWith('+'));
-    if (!ctx.tty) return await CMDS.cat(Object.assign(ctx, { argv: ['cat'].concat(files) }), sh);
+    const fl = ctx.argv.slice(1).filter(x => /^-[a-zA-Z]+$/.test(x)).join('');
+    if (!ctx.tty) return await CMDS.cat(Object.assign(ctx, { argv: ['cat'].concat(fl.includes('s') ? ['-s'] : [], files) }), sh);
     let text, name = files[0] || '';
     if (!files.length) { if (ctx.stdin === null || ctx.stdin === undefined) { ctx.err('Missing filename ("less --help" for help)\n'); return 1; } text = await ctx.readAll(); }
     else {
@@ -2558,9 +2696,12 @@ const CMDS = {
       if (n.t === 'd') { ctx.err(`${name} is a directory\n`); return 1; }
       try { text = sh.readFile(name); } catch (e) { ctx.err(`${name}: Permission denied\n`); return 1; }
     }
-    const raw = text.replace(/\n$/, '').split('\n');
-    const src = W => { const out = []; for (const l of raw) { const ch = [...l.replace(/\t/g, '        ')].map(c => [c, 0]); if (!ch.length) out.push([]); for (let i = 0; i < ch.length; i += W) out.push(ch.slice(i, i + W)); } return out; };
-    await runPager(sh, new Pager(sh, src, lessPrompt(name)));
+    let raw = text.replace(/\n$/, '').split('\n').map((t, i) => [t, i + 1]);
+    if (fl.includes('s')) raw = raw.filter((x, i) => x[0] || i === 0 || raw[i - 1][0]);
+    const num = fl.includes('N');
+    const src = W => { const out = [], w = num ? Math.max(10, W - 8) : W; for (const [l, n] of raw) { const ch = [...l.replace(/\t/g, '        ')].map(c => [c, 0]); const parts = []; if (!ch.length) parts.push([]); for (let i = 0; i < ch.length; i += w) parts.push(ch.slice(i, i + w)); parts.forEach((p, k) => out.push(num ? [...(k ? '        ' : String(n).padStart(7) + ' ')].map(c => [c, 0]).concat(p) : p)); } return out; };
+    const pg = new Pager(sh, src, lessPrompt(name)); pg.ci = /I/.test(fl) ? 'I' : /i/.test(fl) ? 'i' : '';
+    await runPager(sh, pg);
     return 0;
   },
   async head(ctx, sh) { return headTail(ctx, sh, true); },
@@ -4627,10 +4768,12 @@ function measureCols() {
   const sp = document.createElement('span'); sp.textContent = 'x'.repeat(20); sp.style.visibility = 'hidden'; sp.style.position = 'absolute'; term.append(sp);
   const w = sp.getBoundingClientRect().width / 20; sp.remove();
   sh.cols = Math.max(30, Math.floor((term.clientWidth - 30) / (w || 9)));
+  sh.rows = termRows();
 }
 const ro = new ResizeObserver(() => { measureCols(); if (sh.editor) drawVim(); }); ro.observe(term);
 
 /* ------------------------------------------------------------ vi plein écran */
+function termRows() { const cs = getComputedStyle(term); const h = parseFloat(cs.fontSize) * 1.45 || 21; return Math.max(6, Math.floor((term.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / h)); }
 function vimRows() {
   const h = parseFloat(getComputedStyle(vimEl).lineHeight) || 21;
   const cs = getComputedStyle(term); const ph = term.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -4638,6 +4781,7 @@ function vimRows() {
 }
 function drawVim() {
   const ed = sh.editor; if (!ed) return;
+  if (ed.inline) { pr.innerHTML = ed.html; scroll(); return; }
   const rows = vimRows(), cols = Math.max(20, sh.cols);
   const r = ed.render(rows, cols);
   if (r.html !== undefined) { vimEl.innerHTML = r.html; return; }
@@ -4668,6 +4812,8 @@ function drawVim() {
 }
 function vimKey(k) { const ed = sh.editor; if (!ed) return; ed.key(k).then(drawVim); }
 function showVim(ed) {
+  if (ed && ed.inline) { ed.onChange = drawVim; inp.classList.add('secret'); drawVim(); return; }
+  if (!ed) { inp.classList.toggle('secret', !!sh.noEcho); if (!term.classList.contains('vimon')) { pr.textContent = ''; scroll(); return; } }
   term.classList.toggle('vimon', !!ed); term.setAttribute('aria-live', ed ? 'off' : 'polite'); inp.setAttribute('aria-label', ed ? 'Éditeur vi : touches' : 'Ligne de commande');
   if (ed) { drawVim(); } else { vimEl.textContent = ''; scroll(); }
 }
