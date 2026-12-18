@@ -603,14 +603,15 @@ class Shell {
 
   /* ---------- variables */
   get(k) {
-    if (k === '?') return String(this.status); if (k === '$') return '2154'; if (k === '0') return '-bash'; if (k === '#') return '0';
+    if (k === '?') return String(this.status); if (k === '$') return '2154'; if (k === '0') { const f = (this.src || []).filter(x => x.zero).pop(); return f ? f.zero : '-bash'; } if (k === '#') return '0';
     if (k === 'RANDOM') return String(Math.floor(Math.random() * 32768)); if (k === 'PWD') return this.cwd; if (k === 'OLDPWD') return this.oldpwd;
     if (k === 'SECONDS') return String(Math.floor((Date.now() - this.t0) / 1000));
     const o = this.vars[k]; return o ? o.v : '';
   }
+  pfx() { const f = this.src && this.src[this.src.length - 1]; return f ? `${f.name}: ligne ${f.line}` : '-bash'; }
   set(k, v, err) {
     const o = this.vars[k];
-    if (o && o.ro) { err(`-bash: ${k} : variable en lecture seule\n`); return false; }
+    if (o && o.ro) { err(`${this.pfx()}: ${k} : variable en lecture seule\n`); return false; }
     if (k === 'PWD') { this.cwd = v; }
     this.vars[k] = { v, exp: o ? o.exp : false, ro: false };
     return true;
@@ -800,6 +801,7 @@ class Shell {
         if (two === '&&') { toks.push({ op: '&&' }); i += 2; continue; }
         if (c === '|') { toks.push({ op: '|' }); i++; continue; }
         if (c === '&') { toks.push({ op: '&' }); i++; continue; }
+        if (two === ';;') { toks.push({ op: ';;' }); i += 2; continue; }
         if (c === ';') { toks.push({ op: ';' }); i++; continue; }
       }
       lit(c, false); i++;
@@ -835,15 +837,16 @@ class Shell {
   parse(toks) {
     const list = []; let pipe = [], cmd = { words: [], redirs: [] }; let pending = null;
     const endCmd = () => { if (cmd.words.length || cmd.redirs.length) pipe.push(cmd); cmd = { words: [], redirs: [] }; };
-    const endPipe = (sep) => { endCmd(); if (pipe.length) list.push({ pipe, sep, bg: sep === '&' }); else if (sep !== ';' && sep !== null) throw new Error(`erreur de syntaxe près du symbole inattendu « ${sep} »`); pipe = []; };
+    const endPipe = (sep, nl) => { endCmd(); if (pipe.length) list.push({ pipe, sep, bg: sep === '&' }); else if (sep !== null && !nl) throw new Error(`erreur de syntaxe près du symbole inattendu « ${sep} »`); pipe = []; };
     for (let k = 0; k < toks.length; k++) {
       const t = toks[k];
       if (t.w) { if (pending) { pending.target = t.w; cmd.redirs.push(pending); pending = null; } else cmd.words.push(t.w); continue; }
       if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.op === 'dup' ? '>&' : t.op} »`);
       if (['>', '>>', '<', '&>', '&>>'].includes(t.op)) { pending = Object.assign({}, t); continue; }
       if (t.op === 'dup' || t.op === '<<') { cmd.redirs.push(t); continue; }
+      if (t.op === ';;') throw new Error('erreur de syntaxe près du symbole inattendu « ;; »');
       if (t.op === '|') { if (!cmd.words.length) throw new Error('erreur de syntaxe près du symbole inattendu « | »'); endCmd(); continue; }
-      endPipe(t.op);
+      endPipe(t.op, t.nl);
     }
     if (pending) throw new Error('erreur de syntaxe près du symbole inattendu « newline »');
     endPipe(null);
@@ -984,9 +987,9 @@ class Shell {
   }
   async execSrc(src, io) {
     const r = this.lex(src + '\n');
-    if (r.more) { io.err('-bash: fin de fichier inattendue\n'); this.status = 2; return; }
+    if (r.more) { io.err(`${this.pfx()}: fin de fichier inattendue\n`); this.status = 2; return; }
     let list;
-    try { list = this.parse(r.toks); } catch (e) { io.err('-bash: ' + e.message + '\n'); this.status = 2; return; }
+    try { list = this.parse(r.toks); } catch (e) { io.err(`${this.pfx()}: ${e.message}\n`); if (this.src && this.src.length) io.err(`${this.pfx()}: \`${src.trim()}'\n`); this.status = 2; return; }
     let skip = false;
     for (let k = 0; k < list.length; k++) {
       const item = list[k], prev = k > 0 ? list[k - 1].sep : null;
@@ -1056,7 +1059,7 @@ class Shell {
     if (!argv.length) {
       for (const [n, v] of vals) if (!this.set(n, v, io.err)) { this.status = 1; return; }
       // redirections seules : créent les fichiers
-      for (const r of cmd.redirs) if (r.target) { const t = (await this.expandWord(r.target))[0]; if (r.op === '>' || r.op === '&>') try { this.writeFile(t, '', false); } catch (e) { io.err(`-bash: ${t}: ${e.message}\n`); } }
+      for (const r of cmd.redirs) if (r.target) { const t = (await this.expandWord(r.target))[0]; if (r.op === '>' || r.op === '&>') try { this.writeFile(t, '', false); } catch (e) { io.err(`${this.pfx()}: ${t}: ${e.message}\n`); } }
       this.status = 0; return;
     }
     // redirections
@@ -1066,9 +1069,9 @@ class Shell {
       if (r.op === '<<') { stdin = r.quoted ? r.body : (await this.expandHereDoc(r.body)); continue; }
       if (r.op === 'dup') { if (r.fd === '2' && r.to === '1') { err = out; errTty = tty; } else if (r.fd === '1' && r.to === '2') { out = err; } continue; }
       const t = await this.expandWord(r.target);
-      if (t.length !== 1) { io.err(`-bash: ${this.pipeText([{ words: [r.target], redirs: [] }])} : redirection ambiguë\n`); this.status = 1; return; }
+      if (t.length !== 1) { io.err(`${this.pfx()}: ${this.pipeText([{ words: [r.target], redirs: [] }])} : redirection ambiguë\n`); this.status = 1; return; }
       const path = t[0];
-      if (r.op === '<') { try { stdin = this.readFile(path); } catch (e) { io.err(`-bash: ${path}: ${e.message}\n`); this.status = 1; return; } continue; }
+      if (r.op === '<') { try { stdin = this.readFile(path); } catch (e) { io.err(`${this.pfx()}: ${path}: ${e.message}\n`); this.status = 1; return; } continue; }
       try {
         const append = r.op === '>>' || r.op === '&>>';
         const n = this.writeFile(path, '', append);
@@ -1078,7 +1081,7 @@ class Shell {
         if (r.op === '&>' || r.op === '&>>') { out = sink; err = sink; tty = false; errTty = false; }
         else if (r.fd === '2') { err = sink; errTty = false; }
         else { out = sink; tty = false; }
-      } catch (e) { io.err(`-bash: ${path}: ${e.message}\n`); this.status = 1; return; }
+      } catch (e) { io.err(`${this.pfx()}: ${path}: ${e.message}\n`); this.status = 1; return; }
     }
     const env = {};
     const ctx = {
@@ -1136,26 +1139,42 @@ class Shell {
     const name = ctx.argv[0];
     if (BUILTIN[name]) return await BUILTIN[name](ctx, this);
     if (name.includes('/')) {
-      let n; try { n = this.stat(name); } catch (e) { ctx.err(`-bash: ${name}: ${e.message}\n`); return 127; }
-      if (n.t === 'd') { ctx.err(`-bash: ${name}: est un dossier\n`); return 126; }
-      if (!this.can(n, 1)) { ctx.err(`-bash: ${name}: Permission non accordée\n`); return 126; }
+      let n; try { n = this.stat(name); } catch (e) { ctx.err(`${this.pfx()}: ${name}: ${e.message}\n`); return 127; }
+      if (n.t === 'd') { ctx.err(`${this.pfx()}: ${name}: est un dossier\n`); return 126; }
+      if (!this.can(n, 1)) { ctx.err(`${this.pfx()}: ${name}: Permission non accordée\n`); return 126; }
       if (n.elf) { const b = name.split('/').pop(); if (CMDS[b]) return await CMDS[b](Object.assign(ctx, { argv: [b].concat(ctx.argv.slice(1)) }), this); return 0; }
-      return await this.runScript(n.d, ctx);
+      return await this.runScript(n.d, ctx, false, name);
     }
     if (CMDS[name]) {
       const p = this.findCmd(name);
-      if (!p) { ctx.err(`-bash: ${name} : commande introuvable\n`); return 127; }
+      if (!p) { ctx.err(`${this.pfx()}: ${name} : commande introuvable\n`); return 127; }
       return await CMDS[name](ctx, this);
     }
     if (this.findCmd(name)) { ctx.err(`${name}: commande non simulée dans cet environnement d'entraînement\n`); return 1; }
-    ctx.err(`-bash: ${name} : commande introuvable\n`);
+    ctx.err(`${this.pfx()}: ${name} : commande introuvable\n`);
     return 127;
   }
-  async runScript(text, ctx, same) {
+  async runScript(text, ctx, same, name) {
     if (!same) this.pushScope();
-    try { await this.execSrc(text.replace(/^#!.*\n/, ''), { out: ctx.out, err: ctx.err, tty: ctx.tty }); }
+    const io = { out: ctx.out, err: ctx.err, tty: ctx.tty };
+    const src = this.src || (this.src = []);
+    const fr = same ? { name: src.length ? name : '-bash: ' + name, line: 1 } : { name, zero: name, line: 1 };
+    src.push(fr);
+    try {
+      // comme bash : lit le script commande par commande pour connaître le numéro de ligne
+      const lines = text.split('\n'); let buf = null, start = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (buf === null) { buf = lines[i]; start = i; } else buf += '\n' + lines[i];
+        const r = this.lex(buf + '\n');
+        if (r.more && i < lines.length - 1) continue;
+        fr.line = start + 1;
+        if (r.more) { fr.line = lines.length; io.err(`${this.pfx()}: erreur de syntaxe : fin de fichier prématurée\n`); this.status = 2; break; }
+        await this.execSrc(buf, io);
+        buf = null;
+      }
+    }
     catch (e) { if (!(e instanceof ExitShell)) throw e; }
-    finally { if (!same) { const cwd = this.cwd; this.popScope(); this.cwd = cwd === this.cwd ? cwd : this.cwd; } }
+    finally { src.pop(); if (!same) { const cwd = this.cwd; this.popScope(); this.cwd = cwd === this.cwd ? cwd : this.cwd; } }
     return this.status;
   }
 
@@ -1252,7 +1271,7 @@ const human = n => n < 1024 ? String(n) : n < 1048576 ? (n / 1024).toFixed(n < 1
 const BUILTIN = {
   async cd(ctx, sh) {
     const a = ctx.argv.slice(1).filter(x => x !== '-L' && x !== '-P');
-    if (a.length > 1) { ctx.err('-bash: cd: trop d\'arguments\n'); return 1; }
+    if (a.length > 1) { ctx.err(`${sh.pfx()}: cd: trop d'arguments\n`); return 1; }
     let t = a[0];
     if (t === undefined || t === '') t = sh.home();
     if (t === '-') { t = sh.oldpwd; ctx.out(t + '\n'); }
@@ -1261,9 +1280,9 @@ const BUILTIN = {
     for (const c of t.split('/').filter(Boolean)) { if (c === '.') continue; if (c === '..') base.pop(); else base.push(c); }
     const np = '/' + base.join('/');
     let n;
-    try { n = sh.stat(np); } catch (e) { ctx.err(`-bash: cd: ${a[0]}: ${e.message}\n`); return 1; }
-    if (n.t !== 'd') { ctx.err(`-bash: cd: ${a[0]}: N'est pas un dossier\n`); return 1; }
-    if (!sh.can(n, 1)) { ctx.err(`-bash: cd: ${a[0]}: Permission non accordée\n`); return 1; }
+    try { n = sh.stat(np); } catch (e) { ctx.err(`${sh.pfx()}: cd: ${a[0]}: ${e.message}\n`); return 1; }
+    if (n.t !== 'd') { ctx.err(`${sh.pfx()}: cd: ${a[0]}: N'est pas un dossier\n`); return 1; }
+    if (!sh.can(n, 1)) { ctx.err(`${sh.pfx()}: cd: ${a[0]}: Permission non accordée\n`); return 1; }
     sh.oldpwd = sh.cwd; sh.cwd = np; return 0;
   },
   async pwd(ctx, sh) { ctx.out(sh.cwd + '\n'); return 0; },
@@ -1288,7 +1307,7 @@ const BUILTIN = {
   async export(ctx, sh) {
     const a = ctx.argv.slice(1).filter(x => x !== '-n');
     if (!a.length || a[0] === '-p') { Object.keys(sh.vars).sort().forEach(k => { if (sh.vars[k].exp) ctx.out(`declare -x ${k}="${sh.vars[k].v}"\n`); }); return 0; }
-    for (const s of a) { const m = s.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s); if (!m) { ctx.err(`-bash: export: « ${s} » : identifiant non valable\n`); return 1; } if (m[2] !== undefined && !sh.set(m[1], m[2], ctx.err)) return 1; if (!sh.vars[m[1]]) sh.vars[m[1]] = { v: '', exp: true }; sh.vars[m[1]].exp = true; }
+    for (const s of a) { const m = s.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s); if (!m) { ctx.err(`${sh.pfx()}: export: « ${s} » : identifiant non valable\n`); return 1; } if (m[2] !== undefined && !sh.set(m[1], m[2], ctx.err)) return 1; if (!sh.vars[m[1]]) sh.vars[m[1]] = { v: '', exp: true }; sh.vars[m[1]].exp = true; }
     return 0;
   },
   async readonly(ctx, sh) {
@@ -1298,7 +1317,7 @@ const BUILTIN = {
     return 0;
   },
   async unset(ctx, sh) {
-    for (const k of ctx.argv.slice(1).filter(x => !x.startsWith('-'))) { if (sh.vars[k] && sh.vars[k].ro) { ctx.err(`-bash: unset: ${k} : unset impossible : variable en lecture seule\n`); return 1; } delete sh.vars[k]; }
+    for (const k of ctx.argv.slice(1).filter(x => !x.startsWith('-'))) { if (sh.vars[k] && sh.vars[k].ro) { ctx.err(`${sh.pfx()}: unset: ${k} : unset impossible : variable en lecture seule\n`); return 1; } delete sh.vars[k]; }
     return 0;
   },
   async set(ctx, sh) {
@@ -1311,11 +1330,11 @@ const BUILTIN = {
     const a = ctx.argv.slice(1).filter(x => x !== '-p');
     if (!a.length) { Object.keys(sh.aliases).sort().forEach(k => ctx.out(`alias ${k}='${sh.aliases[k]}'\n`)); return 0; }
     let st = 0;
-    for (const s of a) { const i = s.indexOf('='); if (i < 0) { if (sh.aliases[s] !== undefined) ctx.out(`alias ${s}='${sh.aliases[s]}'\n`); else { ctx.err(`-bash: alias: ${s} : non trouvé\n`); st = 1; } } else sh.aliases[s.slice(0, i)] = s.slice(i + 1); }
+    for (const s of a) { const i = s.indexOf('='); if (i < 0) { if (sh.aliases[s] !== undefined) ctx.out(`alias ${s}='${sh.aliases[s]}'\n`); else { ctx.err(`${sh.pfx()}: alias: ${s} : non trouvé\n`); st = 1; } } else sh.aliases[s.slice(0, i)] = s.slice(i + 1); }
     return st;
   },
   async unalias(ctx, sh) {
-    for (const s of ctx.argv.slice(1)) { if (s === '-a') { sh.aliases = {}; continue; } if (sh.aliases[s] === undefined) { ctx.err(`-bash: unalias: ${s} : non trouvé\n`); return 1; } delete sh.aliases[s]; }
+    for (const s of ctx.argv.slice(1)) { if (s === '-a') { sh.aliases = {}; continue; } if (sh.aliases[s] === undefined) { ctx.err(`${sh.pfx()}: unalias: ${s} : non trouvé\n`); return 1; } delete sh.aliases[s]; }
     return 0;
   },
   async type(ctx, sh) {
@@ -1323,7 +1342,7 @@ const BUILTIN = {
     for (const n of ctx.argv.slice(1)) {
       if (sh.aliases[n]) ctx.out(`${n} est un alias vers « ${sh.aliases[n]} »\n`);
       else if (BUILTIN[n]) ctx.out(`${n} est une primitive du shell\n`);
-      else { const p = CMDS[n] && sh.findCmd(n); if (p) ctx.out(`${n} est ${p}\n`); else { ctx.err(`-bash: type: ${n} : non trouvé\n`); st = 1; } }
+      else { const p = CMDS[n] && sh.findCmd(n); if (p) ctx.out(`${n} est ${p}\n`); else { ctx.err(`${sh.pfx()}: type: ${n} : non trouvé\n`); st = 1; } }
     }
     return st;
   },
@@ -1335,15 +1354,15 @@ const BUILTIN = {
     return 0;
   },
   async source(ctx, sh) {
-    const f = ctx.argv[1]; if (!f) { ctx.err('-bash: source: nom de fichier nécessaire en argument\n'); return 2; }
-    let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`-bash: ${f}: ${e.message}\n`); return 1; }
-    return await sh.runScript(t, ctx, true);
+    const f = ctx.argv[1]; if (!f) { ctx.err(`${sh.pfx()}: source: nom de fichier nécessaire en argument\n`); return 2; }
+    let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`${sh.pfx()}: ${f}: ${e.message}\n`); return 1; }
+    return await sh.runScript(t, ctx, true, f);
   },
   async exit(ctx, sh) { throw new ExitShell(parseInt(ctx.argv[1] || '0')); },
   async logout(ctx, sh) { throw new ExitShell(0); },
   async bash(ctx, sh) {
     const f = ctx.argv.slice(1).find(x => !x.startsWith('-'));
-    if (f) { let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`bash: ${f}: ${e.message}\n`); return 127; } return await sh.runScript(t, ctx); }
+    if (f) { let t; try { t = sh.readFile(f); } catch (e) { ctx.err(`bash: ${f}: ${e.message}\n`); return 127; } return await sh.runScript(t, ctx, false, f); }
     sh.pushScope(); return 0;
   },
   async true() { return 0; }, async false() { return 1; },
@@ -1357,12 +1376,12 @@ const BUILTIN = {
     return 0;
   },
   async bg(ctx, sh) {
-    const j = jobRef(sh, ctx.argv[1]); if (!j) { ctx.err(`-bash: bg: ${ctx.argv[1] || 'courant'} : tâche inexistante\n`); return 1; }
+    const j = jobRef(sh, ctx.argv[1]); if (!j) { ctx.err(`${sh.pfx()}: bg: ${ctx.argv[1] || 'courant'} : tâche inexistante\n`); return 1; }
     if (j.state === 'Stoppé') { j.state = 'En cours d\'exécution'; j.end = Date.now() + (j.remain || 0); }
     ctx.out(`[${j.id}]+ ${j.cmd} &\n`); return 0;
   },
   async fg(ctx, sh) {
-    const j = jobRef(sh, ctx.argv[1]); if (!j) { ctx.err(`-bash: fg: ${ctx.argv[1] || 'courant'} : tâche inexistante\n`); return 1; }
+    const j = jobRef(sh, ctx.argv[1]); if (!j) { ctx.err(`${sh.pfx()}: fg: ${ctx.argv[1] || 'courant'} : tâche inexistante\n`); return 1; }
     ctx.out(j.cmd + '\n');
     sh.jobs = sh.jobs.filter(x => x !== j);
     const remain = j.state === 'Stoppé' ? (j.remain || 0) : Math.max(0, j.end - Date.now());
@@ -1378,13 +1397,13 @@ const BUILTIN = {
     if (a[0] === '-l') { ctx.out(' 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 9) SIGKILL\n15) SIGTERM\t18) SIGCONT\t19) SIGSTOP\t20) SIGTSTP\n'); return 0; }
     let sig = 'Complété';
     const targets = a.filter(x => { if (/^-(\d+|[A-Z]+)$/.test(x) || x === '-s') { if (/9|KILL/.test(x)) sig = 'Processus arrêté'; return false; } return true; });
-    if (!targets.length) { ctx.err('-bash: kill: utilisation : kill [-s sigspec | -n signum | -sigspec] pid | jobspec ...\n'); return 2; }
+    if (!targets.length) { ctx.err(`${sh.pfx()}: kill: utilisation : kill [-s sigspec | -n signum | -sigspec] pid | jobspec ...\n`); return 2; }
     let st = 0;
     for (const t of targets) {
       let j = t.startsWith('%') ? jobRef(sh, t) : sh.jobs.find(x => String(x.pid) === t);
       if (!j) {
-        if (['1', '812', '2150', '2154'].includes(t)) { ctx.err(`-bash: kill: (${t}) - Opération non permise\n`); st = 1; continue; }
-        ctx.err(`-bash: kill: ${t} : ${t.startsWith('%') ? 'tâche inexistante' : 'processus inexistant'}\n`); st = 1; continue;
+        if (['1', '812', '2150', '2154'].includes(t)) { ctx.err(`${sh.pfx()}: kill: (${t}) - Opération non permise\n`); st = 1; continue; }
+        ctx.err(`${sh.pfx()}: kill: ${t} : ${t.startsWith('%') ? 'tâche inexistante' : 'processus inexistant'}\n`); st = 1; continue;
       }
       sh.jobs = sh.jobs.filter(x => x !== j);
       ctx.err(`[${j.id}]+  ${padr(sig === 'Complété' ? 'Complété' : 'Processus arrêté', 23)}${j.cmd}\n`);
