@@ -248,7 +248,8 @@ pre.ex .cm{color:#8a9199}
 'use strict';
 
 const USER = 'stagiaire', HOST = 'srv-debian', HOME = '/home/stagiaire';
-const GROUPS = [['stagiaire', 1000], ['cdrom', 24], ['users', 100]];
+const GRP = 'formation', GID = 2000; // groupe principal créé par l'administrateur (pas un groupe à votre nom)
+const GROUPS = [[GRP, GID], ['cdrom', 24], ['users', 100]];
 const UIDS = { root: 0, stagiaire: 1000, paul: 1001, messagebus: 100, 'systemd-timesync': 997, sshd: 101 };
 const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -368,7 +369,7 @@ function posixRe(p, ere) {
 let INO = 1000;
 function node(t, o) {
   const now = Date.now();
-  return Object.assign({ ino: INO++, t, mode: t === 'd' ? 0o755 : t === 'l' ? 0o777 : 0o644, uid: USER, gid: USER, mt: now, at: now, n: 1 }, t === 'd' ? { kids: {} } : t === 'f' ? { d: '' } : {}, o || {});
+  return Object.assign({ ino: INO++, t, mode: t === 'd' ? 0o755 : t === 'l' ? 0o777 : 0o644, uid: USER, gid: GRP, mt: now, at: now, n: 1 }, t === 'd' ? { kids: {} } : t === 'f' ? { d: '' } : {}, o || {});
 }
 function fsize(n) {
   if (n.t === 'd') return 4096;
@@ -408,8 +409,8 @@ function buildFs(t0) {
   const dev = D('dev'); dev.kids.null = node('c', { uid: 'root', gid: 'root', mode: 0o666, maj: '1, 3' }); dev.kids.zero = node('c', { uid: 'root', gid: 'root', mode: 0o666, maj: '1, 5' });
   dev.kids.pts.kids['0'] = node('c', { uid: USER, gid: 'tty', mode: 0o620, maj: '136, 0' });
   const E = {
-    'passwd': 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\nstagiaire:x:1000:1000:Stagiaire TSSR,,,:/home/stagiaire:/bin/bash\npaul:x:1001:1001:Paul Martin,,,:/home/paul:/bin/bash\n',
-    'group': 'root:x:0:\ndaemon:x:1:\ntty:x:5:\ncdrom:x:24:stagiaire\nsudo:x:27:\nusers:x:100:stagiaire,paul\nstagiaire:x:1000:\npaul:x:1001:\n',
+    'passwd': 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\nstagiaire:x:1000:2000:Stagiaire TSSR,,,:/home/stagiaire:/bin/bash\npaul:x:1001:2000:Paul Martin,,,:/home/paul:/bin/bash\n',
+    'group': 'root:x:0:\ndaemon:x:1:\ntty:x:5:\ncdrom:x:24:stagiaire\nsudo:x:27:\nusers:x:100:stagiaire,paul\nformation:x:2000:\n',
     'hostname': HOST + '\n',
     'hosts': '127.0.0.1\tlocalhost\n127.0.1.1\t' + HOST + '\n\n# The following lines are desirable for IPv6 capable hosts\n::1     localhost ip6-localhost ip6-loopback\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n',
     'host.conf': 'multi on\n', 'issue': 'Debian GNU/Linux 13 \\n \\l\n\n', 'motd': '\nThe programs included with the Debian GNU/Linux system are free software.\n',
@@ -439,9 +440,9 @@ function buildFs(t0) {
   F('var/log/dpkg.log', '2026-11-03 10:12:00 status installed bash:amd64 5.2.37-2\n2026-11-03 10:12:04 status installed coreutils:amd64 9.7-3\n');
   F('var/log/alternatives.log', 'update-alternatives 2026-11-03: link group editor updated to /usr/bin/vim.basic\n');
   F('usr/share/doc/README', 'Documentation des paquets Debian.\n');
-  D('home/paul', { uid: 'paul', gid: 'paul', mode: 0o750 });
-  const home = D('home/stagiaire', { uid: USER, gid: USER, mt: t0 - 40 * 864e5 });
-  const U = { uid: USER, gid: USER };
+  D('home/paul', { uid: 'paul', gid: GRP, mode: 0o750 });
+  const home = D('home/stagiaire', { uid: USER, gid: GRP, mt: t0 - 40 * 864e5 });
+  const U = { uid: USER, gid: GRP };
   home.kids['.bashrc'] = node('f', Object.assign({ mt: t0 - 40 * 864e5, d: "# ~/.bashrc : exécuté par bash pour les shells interactifs\nHISTCONTROL=ignoreboth\nHISTSIZE=1000\nHISTFILESIZE=2000\n\nalias ls='ls --color=auto'\nalias grep='grep --color=auto'\n" }, U));
   home.kids['.profile'] = node('f', Object.assign({ mt: t0 - 40 * 864e5, d: '# ~/.profile\nif [ -n "$BASH_VERSION" ]; then\n    . "$HOME/.bashrc"\nfi\n' }, U));
   home.kids['.bash_logout'] = node('f', Object.assign({ mt: t0 - 40 * 864e5, d: '# ~/.bash_logout\n' }, U));
@@ -456,7 +457,15 @@ function buildFs(t0) {
   return root;
 }
 // Fichiers et périphériques qu'on trouve sur le serveur Debian 13 des ateliers (Edition, dpkg.log.1, /dev/sda, rc3.d…)
-const PASSWD13 = 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nsync:x:4:65534:sync:/bin:/bin/sync\ngames:x:5:60:games:/usr/games:/usr/sbin/nologin\nman:x:6:12:man:/var/cache/man:/usr/sbin/nologin\nlp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin\nmail:x:8:8:mail:/var/mail:/usr/sbin/nologin\nnews:x:9:9:news:/var/spool/news:/usr/sbin/nologin\nuucp:x:10:10:uucp:/var/spool/uucp:/usr/sbin/nologin\nproxy:x:13:13:proxy:/bin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nbackup:x:34:34:backup:/var/backups:/usr/sbin/nologin\nlist:x:38:38:Mailing List Manager:/var/list:/usr/sbin/nologin\nirc:x:39:39:ircd:/run/ircd:/usr/sbin/nologin\n_apt:x:42:65534::/nonexistent:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\nsystemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin\nsystemd-timesync:x:997:997:systemd Time Synchronization:/:/usr/sbin/nologin\nmessagebus:x:100:107::/nonexistent:/usr/sbin/nologin\nsshd:x:101:65534::/run/sshd:/usr/sbin/nologin\nstagiaire:x:1000:1000:Stagiaire TSSR,,,:/home/stagiaire:/bin/bash\npaul:x:1001:1001:Paul Martin,,,:/home/paul:/bin/bash\n';
+function migrateGroup(root) {
+  if (root.grp2) return; root.grp2 = 1;
+  const walk = n => { if (n.gid === USER || n.gid === 'paul') n.gid = GRP; if (n.kids) for (const k of Object.values(n.kids)) walk(k); };
+  walk(root);
+  const etc = root.kids.etc && root.kids.etc.kids;
+  if (etc && etc.group && typeof etc.group.d === 'string') etc.group.d = etc.group.d.replace(/^stagiaire:x:1000:\n/m, '').replace(/^paul:x:1001:\n/m, '').replace(/^users:x:100:.*\n/m, m => m + (/^formation:/m.test(etc.group.d) ? '' : 'formation:x:2000:\n'));
+  if (etc && etc.passwd && typeof etc.passwd.d === 'string') etc.passwd.d = etc.passwd.d.replace('stagiaire:x:1000:1000:', 'stagiaire:x:1000:2000:').replace('paul:x:1001:1001', 'paul:x:1001:2000');
+}
+const PASSWD13 = 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nsync:x:4:65534:sync:/bin:/bin/sync\ngames:x:5:60:games:/usr/games:/usr/sbin/nologin\nman:x:6:12:man:/var/cache/man:/usr/sbin/nologin\nlp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin\nmail:x:8:8:mail:/var/mail:/usr/sbin/nologin\nnews:x:9:9:news:/var/spool/news:/usr/sbin/nologin\nuucp:x:10:10:uucp:/var/spool/uucp:/usr/sbin/nologin\nproxy:x:13:13:proxy:/bin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nbackup:x:34:34:backup:/var/backups:/usr/sbin/nologin\nlist:x:38:38:Mailing List Manager:/var/list:/usr/sbin/nologin\nirc:x:39:39:ircd:/run/ircd:/usr/sbin/nologin\n_apt:x:42:65534::/nonexistent:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\nsystemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin\nsystemd-timesync:x:997:997:systemd Time Synchronization:/:/usr/sbin/nologin\nmessagebus:x:100:107::/nonexistent:/usr/sbin/nologin\nsshd:x:101:65534::/run/sshd:/usr/sbin/nologin\nstagiaire:x:1000:2000:Stagiaire TSSR,,,:/home/stagiaire:/bin/bash\npaul:x:1001:2000:Paul Martin,,,:/home/paul:/bin/bash\n';
 const EDITION = 'Liste des stagiaires et des formateurs\n\nDupont Jean 145789\nMartin Sophie 236541\nDupont Pierre 312457\nCouteau Jean 458712\nFrederic Thouin 124666\nBen Raf 563214\nLefebvre Anne 278541\n\nDupont Jean 395478\nGarcia Luis 614785\nFabre Claire 187452\ndupont Marc 725896\nMoreau Julie 341258\nFontaine Jean 912345\nDupont Paul 289654\nPetit Jean 478521\n\nFin de la liste\n';
 function dpkgLog() {
   const pk = [['libc6', '2.41-11', '2.41-12'], ['libc-bin', '2.41-11', '2.41-12'], ['openssh-server', '1:10.0p1-7', '1:10.0p1-7+deb13u1'], ['openssh-client', '1:10.0p1-7', '1:10.0p1-7+deb13u1'], ['linux-image-amd64', '6.12.43-1', '6.12.48-1'], ['tzdata', '2025b-4', '2025b-4+deb13u1'], ['vim-tiny', '2:9.1.1230-2', '2:9.1.1230-2+deb13u1'], ['sudo', '1.9.16p2-3', '1.9.16p2-3+deb13u1'], ['curl', '8.14.1-2', '8.14.1-2+deb13u1'], ['systemd', '257.8-1~deb13u1', '257.9-1~deb13u1']];
@@ -468,6 +477,7 @@ function dpkgLog() {
   return s.replace(/<aucune>/g, '<none>');
 }
 function addAteliers(root, t0) {
+  migrateGroup(root);
   if (root.ateliers) return; root.ateliers = 1;
   const old = t0 - 300 * 864e5;
   const get = (...ps) => { let n = root; for (const x of ps) { if (!n || n.t !== 'd') return null; n = n.kids[x]; } return n || null; };
@@ -503,8 +513,8 @@ function addAteliers(root, t0) {
   const apt = dir('var', 'log', 'apt'); put(apt, 'history.log', { d: '\nStart-Date: 2026-11-10  09:01:12\nCommandline: apt upgrade\nUpgrade: libc6:amd64 (2.41-11, 2.41-12)\nEnd-Date: 2026-11-10  09:02:40\n' }); put(apt, 'term.log', Object.assign({ d: '' }, adm));
   dir('var', 'log', 'installer'); dir('var', 'log', 'journal'); dir('var', 'log', 'private').mode = 0o700; dir('var', 'log', 'runit');
   // /home : répertoires personnels en 700 (défaut Debian 13) et fichier Edition des ateliers
-  const home = get('home', 'stagiaire'); if (home) { home.mode = 0o700; if (!home.kids.Edition) home.kids.Edition = node('f', { uid: USER, gid: USER, d: EDITION, mt: t0 - 40 * 864e5 }); }
-  const paul = get('home', 'paul'); if (paul) { paul.mode = 0o700; if (!paul.kids.Edition) paul.kids.Edition = node('f', { uid: 'paul', gid: 'paul', d: EDITION, mt: t0 - 30 * 864e5 }); }
+  const home = get('home', 'stagiaire'); if (home) { home.mode = 0o700; if (!home.kids.Edition) home.kids.Edition = node('f', { uid: USER, gid: GRP, d: EDITION, mt: t0 - 40 * 864e5 }); }
+  const paul = get('home', 'paul'); if (paul) { paul.mode = 0o700; if (!paul.kids.Edition) paul.kids.Edition = node('f', { uid: 'paul', gid: GRP, d: EDITION, mt: t0 - 30 * 864e5 }); }
   const usr = get('usr', 'sbin'); if (usr) for (const b of ['agetty', 'cron', 'rsyslogd', 'shutdown', 'reboot', 'adduser', 'deluser', 'usermod', 'userdel', 'groupadd', 'fdisk', 'mkfs', 'ip']) put(usr, b, { d: '\x7fELF binaire', mode: 0o755, sz: 60000 + b.length * 3001, elf: 1 });
 }
 // Une clé USB montée dans ~/cle_usb : autre système de fichiers (/dev/sdb1), piège pour find sans -mount/-xdev
@@ -513,7 +523,7 @@ function addMount(root, t0) {
   const bin = root.kids.usr && root.kids.usr.kids.bin;
   if (bin) for (const b of ['mount', 'lsblk', 'df']) if (!bin.kids[b]) bin.kids[b] = node('f', { uid: 'root', gid: 'root', d: '\x7fELF binaire', mode: 0o755, sz: 61432, elf: 1, mt: t0 - 300 * 864e5 });
   if (!home || home.kids.cle_usb) return;
-  const U = { uid: USER, gid: USER, mt: t0 - 2 * 864e5 };
+  const U = { uid: USER, gid: GRP, mt: t0 - 2 * 864e5 };
   const usb = node('d', Object.assign({ mnt: { dev: '/dev/sdb1', type: 'vfat', size: '7,5G', used: '1,2G', avail: '6,3G', pct: '16%' } }, U));
   usb.kids['journal_perdu.log'] = node('f', Object.assign({ d: '2025-06-12 10:00:00 INFO ancien journal copie sur la cle\n' }, U));
   usb.kids['notes_formateur.txt'] = node('f', Object.assign({ d: 'Si vous lisez ce fichier avec find, pensez a -mount ;)\n' }, U));
@@ -527,9 +537,9 @@ function addMount(root, t0) {
 function addTraps(root, t0) {
   if (root.traps) return; root.traps = 1;
   const k = (n, ...p) => { for (const x of p) { if (!n || n.t !== 'd') return null; n = n.kids[x]; } return n || null; };
-  const U = { uid: USER, gid: USER };
+  const U = { uid: USER, gid: GRP };
   const tmp = k(root, 'tmp');
-  if (tmp) { tmp.kids['session_paul.lock'] = node('f', { uid: 'paul', gid: 'paul', d: '1905\n', mt: t0 - 3 * 3600e3 }); tmp.kids['systemd-private-cron'] = node('d', { uid: 'root', gid: 'root', mode: 0o700, mt: t0 - 3 * 864e5 }); }
+  if (tmp) { tmp.kids['session_paul.lock'] = node('f', { uid: 'paul', gid: GRP, d: '1905\n', mt: t0 - 3 * 3600e3 }); tmp.kids['systemd-private-cron'] = node('d', { uid: 'root', gid: 'root', mode: 0o700, mt: t0 - 3 * 864e5 }); }
   const etc = k(root, 'etc');
   if (etc && !etc.kids.ssl) { const ssl = node('d', { uid: 'root', gid: 'root', mt: t0 - 300 * 864e5 }); ssl.kids['openssl.cnf'] = node('f', { uid: 'root', gid: 'root', d: '# OpenSSL\n', mt: t0 - 300 * 864e5 }); const pv = node('d', { uid: 'root', gid: 'ssl-cert', mode: 0o700, mt: t0 - 300 * 864e5 }); pv.kids['serveur.conf'] = node('f', { uid: 'root', gid: 'root', mode: 0o600, d: 'secret\n' }); ssl.kids.private = pv; etc.kids.ssl = ssl; }
   const labo = k(root, 'home', 'stagiaire', 'labo');
@@ -2574,7 +2584,7 @@ const CMDS = {
   async w(ctx, sh) { ctx.out(` ${fmtDate('%T', new Date())} up 3 days,  2 users,  load average: 0,02, 0,04, 0,00\nUTIL.    TTY      DE               LOGIN@   IDLE   JCPU   PCPU QUOI\nstagiair pts/0    10.0.0.42        ${fmtDate('%H:%M', new Date(sh.t0))}    0.00s  0.05s  0.00s w\npaul     pts/1    10.0.0.57        ${fmtDate('%H:%M', new Date(sh.t0 - 3 * 3600e3))}    1:02m  0.02s  0.02s -bash\n`); return 0; },
   async id(ctx, sh) {
     const u = ctx.argv.slice(1).find(x => !x.startsWith('-'));
-    if (u && u !== USER) { if (u === 'root') { ctx.out('uid=0(root) gid=0(root) groupes=0(root)\n'); return 0; } if (u === 'paul') { ctx.out('uid=1001(paul) gid=1001(paul) groupes=1001(paul),100(users)\n'); return 0; } ctx.err(`id: '${u}' : utilisateur inexistant\n`); return 1; }
+    if (u && u !== USER) { if (u === 'root') { ctx.out('uid=0(root) gid=0(root) groupes=0(root)\n'); return 0; } if (u === 'paul') { ctx.out('uid=1001(paul) gid=2000(formation) groupes=2000(formation),100(users)\n'); return 0; } ctx.err(`id: '${u}' : utilisateur inexistant\n`); return 1; }
     const fl = ctx.argv.slice(1).filter(x => /^-[a-zA-Z]+$/.test(x)).join('').replace(/-/g, '');
     const bad = fl.replace(/[ugGnrz]/g, '');
     if (bad) { ctx.err(`id : option invalide -- '${bad[0]}'\nSaisissez « id --help » pour plus d'informations.\n`); return 1; }
@@ -2582,9 +2592,9 @@ const CMDS = {
     if (sel.length > 1) { ctx.err("id : impossible d'afficher plus d'un choix\n"); return 1; }
     if (nm && !sel.length) { ctx.err("id : impossible d'afficher seulement les noms ou les ID réels dans le format par défaut\n"); return 1; }
     if (sel[0] === 'u') { ctx.out(nm ? USER + '\n' : '1000\n'); return 0; }
-    if (sel[0] === 'g') { ctx.out(nm ? USER + '\n' : '1000\n'); return 0; }
+    if (sel[0] === 'g') { ctx.out(nm ? GRP + '\n' : GID + '\n'); return 0; }
     if (sel[0] === 'G') { ctx.out(nm ? GROUPS.map(g => g[0]).join(' ') + '\n' : GROUPS.map(g => g[1]).join(' ') + '\n'); return 0; }
-    ctx.out(`uid=1000(${USER}) gid=1000(${USER}) groupes=${GROUPS.map(g => `${g[1]}(${g[0]})`).join(',')}\n`); return 0;
+    ctx.out(`uid=1000(${USER}) gid=${GID}(${GRP}) groupes=${GROUPS.map(g => `${g[1]}(${g[0]})`).join(',')}\n`); return 0;
   },
   async groups(ctx) { ctx.out(GROUPS.map(g => g[0]).join(' ') + '\n'); return 0; },
   async tty(ctx) { ctx.out(ctx.stdin === null || ctx.stdin === undefined ? '/dev/pts/0\n' : "n'est pas un tty\n"); return 0; },
@@ -2797,7 +2807,7 @@ const CMDS = {
   async mount(ctx, sh) {
     if (ctx.argv.length > 1 && !ctx.argv[1].startsWith('-t')) { ctx.err('mount: seul root peut faire cela.\n'); return 1; }
     ctx.out('/dev/sda1 on / type ext4 (rw,relatime,errors=remount-ro)\nproc on /proc type proc (rw,nosuid,nodev,noexec,relatime)\nsysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)\ntmpfs on /dev/shm type tmpfs (rw,nosuid,nodev)\n');
-    for (const x of mounts(sh)) ctx.out(`${x.dev} on ${x.path} type ${x.type} (rw,nosuid,nodev,relatime,uid=1000,gid=1000)\n`);
+    for (const x of mounts(sh)) ctx.out(`${x.dev} on ${x.path} type ${x.type} (rw,nosuid,nodev,relatime,uid=1000,gid=2000)\n`);
     return 0;
   },
   async lsblk(ctx, sh) {
@@ -3112,7 +3122,7 @@ const PARTS = [
 { t: 'Premiers pas', ch: 'ch. 3 · tty, logname, id, who, passwd, date, cal', q: [
   { l: 1, q: 'Affichez le nom de votre terminal, puis votre nom de connexion.', h: 'Deux commandes de 3 et 7 lettres.', s: ['tty', 'logname'], c: (r, sh) => sh.hist.some(h => /^\s*tty\b/.test(h)) && sh.hist.some(h => /^\s*(logname|whoami)\b/.test(h)) },
   { l: 1, q: 'Affichez votre UID, votre GID et vos groupes.', h: 'Une commande de 2 lettres.', s: ['id'], c: r => ran(r, 'id', a => !a) },
-  { l: 1, q: 'Quel est le nom de votre groupe principal ?', h: 'Regardez la partie gid=… de la commande id : le nom est entre parenthèses, après le numéro.', s: ['id', 'ou : id -gn'], a: /^(gid\s*=\s*)?(1000\s*)?\(?\s*stagiaire\s*\)?$/i },
+  { l: 1, q: 'Quel est le nom de votre groupe principal ?', h: 'Regardez la partie gid=… de la commande id : le nom est entre parenthèses, après le numéro.', s: ['id', 'ou : id -gn'], a: /^(gid\s*=\s*)?(2000\s*)?\(?\s*formation\s*\)?$/i },
   { l: 1, q: 'Affichez les utilisateurs connectés <b>avec les en-têtes de colonnes</b>.', h: 'Option -H.', s: ['who -H'], c: r => /^NOM\s+LIGNE\s+HEURE/m.test(r.out) },
   { l: 1, q: 'Affichez seulement le résumé des connectés : leurs noms et leur nombre.', h: 'Option -q (quick).', s: ['who -q'], c: r => /# utilisateurs=\d/.test(r.out) },
   { l: 2, q: "Affichez l'état de votre mot de passe.", h: 'passwd avec une option majuscule.', s: ['passwd -S'], c: r => /^stagiaire P \d{4}-/m.test(r.out) },
@@ -3224,7 +3234,7 @@ const PARTS = [
 ]},
 { t: 'Archivage et compression', ch: 'ch. 13 · tar, gzip, bzip2', intro: 'Lancez les commandes depuis votre répertoire de connexion (cd ~).', q: [
   { l: 1, q: 'Archivez le répertoire labo dans ~/labo.tar en affichant les fichiers traités.', h: 'c = créer, v = verbeux, f = fichier', s: ['cd ~', 'tar cvf ~/labo.tar labo'], c: (r, sh) => { const n = node(sh, H + '/labo.tar'); return n && n.tar && ran(r, 'tar', a => /c/.test(a.split(' ')[0]) && /v/.test(a.split(' ')[0])); } },
-  { l: 1, q: 'Affichez le contenu de l\'archive en détail, sans l\'extraire.', h: 't = lister', s: ['tar tvf labo.tar'], c: r => /^-rw\S* stagiaire\/stagiaire .*labo\/contacts\.txt$/m.test(r.out) },
+  { l: 1, q: 'Affichez le contenu de l\'archive en détail, sans l\'extraire.', h: 't = lister', s: ['tar tvf labo.tar'], c: r => /^-rw\S* stagiaire\/\S+ .*labo\/contacts\.txt$/m.test(r.out) },
   { l: 2, q: 'Créez labo.tar.gz (gzip) puis labo.tar.bz2 (bzip2), en une instruction chacune.', h: 'z = gzip, j = bzip2', s: ['tar czvf labo.tar.gz labo', 'tar cjvf labo.tar.bz2 labo'], c: (r, sh) => { const a = node(sh, H + '/labo.tar.gz'), b = node(sh, H + '/labo.tar.bz2'); return a && a.comp === 'gz' && b && b.comp === 'bz2'; } },
   { l: 1, q: 'Laquelle est la plus petite : labo.tar, labo.tar.gz ou labo.tar.bz2 ?', h: 'ls -l labo.tar*', s: ['ls -l labo.tar*'], a: /^(labo\.)?tar\.bz2$|^bz2$|^labo\.tar\.bz2$|bzip2/i },
   { l: 2, q: 'Créez ~/restau et restaurez labo.tar.gz dedans en une seule instruction.', h: 'x = extraire, -C répertoire', s: ['mkdir ~/restau', 'tar xzvf labo.tar.gz -C ~/restau'], c: (r, sh) => ex(sh, H + '/restau/labo/contacts.txt') && ran(r, 'tar', a => a.includes('-C')) },
@@ -3266,7 +3276,7 @@ const COURS = [
   ['mkdir [-p] rep', 'créer (avec les parents)'], ['rmdir rep', 'supprimer un répertoire vide'], ['touch fic', 'créer vide / mettre à jour la date'],
   ['cp [-i] [-r] src… dest', 'copier'], ['mv [-i] src… dest', 'déplacer ou renommer'], ['rm [-i] [-r] [-f]', 'supprimer (définitif !)'], ['file · stat', 'type, informations complètes'],
   ['chemin absolu', 'commence par / : /home/stagiaire/labo'], ['chemin relatif', 'part du répertoire courant : ../docs'] ] },
-{ t: 'Lire ls -l', html: '<pre class="ex" tabindex="0">-rw-r--r-- 2 stagiaire stagiaire 235 18 déc. 17:18 contacts.txt\n│└┬┘└┬┘└┬┘ │ └──┬────┘ └──┬────┘ └┬┘ └─────┬────┘ └────┬─────┘\n│ u  g  o  liens propriét.  groupe  taille   modifié       nom\ntype : - fichier, d répertoire, l lien, c périphérique</pre><p>r = lecture (4), w = écriture (2), x = exécution (1). <code>chmod 750 f</code> donne rwxr-x---. <code>chmod u+x f</code>, <code>chmod go-w f</code>. ◆</p>' },
+{ t: 'Lire ls -l', html: '<pre class="ex" tabindex="0">-rw-r--r-- 2 stagiaire formation 235 18 déc. 17:18 contacts.txt\n│└┬┘└┬┘└┬┘ │ └──┬────┘ └──┬────┘ └┬┘ └─────┬────┘ └────┬─────┘\n│ u  g  o  liens propriét.  groupe  taille   modifié       nom\ntype : - fichier, d répertoire, l lien, c périphérique</pre><p>r = lecture (4), w = écriture (2), x = exécution (1). <code>chmod 750 f</code> donne rwxr-x---. <code>chmod u+x f</code>, <code>chmod go-w f</code>. ◆</p>' },
 { t: 'Métacaractères', rows: [
   ['*', 'zéro ou plusieurs caractères (pas le . initial)'], ['?', 'exactement un caractère'], ['[abc] [a-z] [0-9]', 'un caractère de la liste'], ['[!a] [^a]', 'un caractère hors liste'],
   ['[[:upper:]] [[:digit:]]…', 'classes : upper lower digit alpha alnum space punct'], ['{a,b,c}', 'génère plusieurs mots : f{1,2} → f1 f2'], ['shopt -s extglob', 'active !(m) +(m) *(m) ?(m) @(m1|m2)'],
@@ -3446,9 +3456,10 @@ C.push({ id: 'c3', t: "3. Se connecter et savoir qui l'on est", html: H`
 <tr><td><t>id</t></td><td>l'identité complète, avec les numéros</td></tr>
 </tbody></table>
 <pre>$ id
-uid=1000(stagiaire) gid=1000(stagiaire) groupes=1000(stagiaire),24(cdrom),100(users)
+uid=1000(stagiaire) gid=2000(formation) groupes=2000(formation),24(cdrom),100(users)
  │                   │                   └ tous les groupes dont je suis membre
- │                   └ mon groupe principal (celui des fichiers que je crée)
+ │                   └ mon groupe principal (celui des fichiers que je crée),
+ │                     créé par l'administrateur : ici celui de la formation
  └ mon numéro d'utilisateur : le système ne connaît que lui, le nom est pour nous</pre>
 <div class="box ret">root a toujours l'<b>uid 0</b>. C'est ce numéro, pas le nom « root », qui donne tous les pouvoirs.</div>
 
@@ -3665,7 +3676,7 @@ $ mkdir -p projet/2026/janvier      # -p crée projet puis 2026 puis janvier</pr
 </tbody></table>
 
 <h3>Lire une ligne de ls -l</h3>
-<pre>-rw-r--r-- 1 stagiaire stagiaire  235 18 déc. 19:55 contacts.txt
+<pre>-rw-r--r-- 1 stagiaire formation  235 18 déc. 19:55 contacts.txt
 │└┬┘└┬┘└┬┘ │ │         │          │   │             └ nom
 │ │  │  │  │ │         │          │   └ date de dernière modification
 │ │  │  │  │ │         │          └ taille en octets
@@ -3837,8 +3848,8 @@ C.push({ id: 'c9', t: "9. Les liens physiques et symboliques", html: H`
 <p>Un lien physique est simplement un <b>deuxième nom</b> qui pointe vers le <b>même inode</b>. Les deux noms sont parfaitement égaux : il n'y a pas d'« original » et de « copie ».</p>
 <pre>$ ln contacts.txt annuaire.txt
 $ ls -li
-4213 -rw-r--r-- 2 stagiaire stagiaire 235 ... annuaire.txt
-4213 -rw-r--r-- 2 stagiaire stagiaire 235 ... contacts.txt
+4213 -rw-r--r-- 2 stagiaire formation 235 ... annuaire.txt
+4213 -rw-r--r-- 2 stagiaire formation 235 ... contacts.txt
  │              └ compteur de liens : 2 noms pour cet inode
  └ même numéro d'inode : c'est le même fichier
 
@@ -3856,8 +3867,8 @@ $ ls -li
 <p>Un lien symbolique est un <b>petit fichier à part</b>, avec son propre inode, qui contient seulement le <b>chemin</b> vers la cible. C'est l'équivalent du raccourci Windows.</p>
 <pre>$ ln -s journal.log journal_lien
 $ ls -li
-5120 lrwxrwxrwx 1 stagiaire stagiaire  11 ... journal_lien -&gt; journal.log
-4377 -rw-r--r-- 1 stagiaire stagiaire 506 ... journal.log
+5120 lrwxrwxrwx 1 stagiaire formation  11 ... journal_lien -&gt; journal.log
+4377 -rw-r--r-- 1 stagiaire formation 506 ... journal.log
  │   └ type l           taille 11 = nombre de caractères de "journal.log"
  └ un inode différent
 
