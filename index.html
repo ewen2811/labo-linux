@@ -3457,24 +3457,55 @@ const CMDS = {
     ctx.out((keys.length ? keys : ['s']).map(k => V[k]).join(' ') + '\n'); return 0;
   },
   async passwd(ctx, sh) {
-    const pa = ctx.argv.slice(1);
-    for (const x of pa) {
-      if (/^--/.test(x)) { if (x === '--status') continue; if (['--lock', '--unlock', '--expire', '--delete', '--maxdays', '--mindays', '--warndays', '--inactive', '--all', '--keep-tokens', '--quiet', '--root', '--prefix', '--repository'].includes(x)) { ctx.err('passwd : Permission refusée.\n'); return 1; } ctx.err(`passwd : option non reconnue '${x}'\n\n`); return 1; }
-      if (/^-./.test(x)) { const bad = [...x.slice(1)].find(c => !'adehikln:qr:R:P:Suw:x:'.replace(/:/g, '').includes(c)); if (bad) { ctx.err(`passwd : option invalide -- '${bad}'\n`); return 1; } if (/[adeiklnuwxqrRP]/.test(x)) { ctx.err('passwd : Permission refusée.\n'); return 1; } if (x.includes('h')) { ctx.out('Utilisation : passwd [options] [LOGIN]\n\nOptions :\n  -S, --status                  afficher l\'état du mot de passe du compte\n  -l, --lock                    bloquer le mot de passe du compte\n  -u, --unlock                  débloquer le mot de passe du compte\n  -e, --expire                  forcer l\'expiration du mot de passe du compte\n  -h, --help                    afficher ce message d\'aide et quitter\n\n'); return 0; } }
-      else if (x !== USER) { ctx.err(`passwd : Vous ne pouvez pas afficher ou modifier les informations de mot de passe pour ${x}.\n`); return 1; }
+    // shadow 4.17.4 (Debian 13) : getopt_long "adehi:kln:qr:R:P:Suw:x:s", puis les contrôles de passwd.c
+    const U = PASSWD_USAGE, args = ctx.argv.slice(1), fl = {}, ops = [];
+    const LONG = { all: 'a', delete: 'd', expire: 'e', help: 'h', inactive: 'i', 'keep-tokens': 'k', lock: 'l', mindays: 'n', quiet: 'q', repository: 'r', root: 'R', prefix: 'P', status: 'S', unlock: 'u', warndays: 'w', maxdays: 'x', stdin: 's' };
+    const ARG = 'inrRPwx';
+    const bad = m => { ctx.err(m + U); return 2; };
+    for (let i = 0; i < args.length; i++) {
+      const x = args[i];
+      if (x === '--') { ops.push(...args.slice(i + 1)); break; }
+      if (x.startsWith('--')) {
+        const [k0, v0] = x.slice(2).split(/=(.*)/s); const c = Object.keys(LONG).filter(k => k.startsWith(k0)); const k = c.includes(k0) ? k0 : c.length === 1 ? c[0] : null;
+        if (!k) return bad(c.length > 1 ? `passwd\u00a0: option '${x}' ambiguë\n` : `passwd\u00a0: option non reconnue '${x}'\n`);
+        const ch = LONG[k]; let v = v0;
+        if (ARG.includes(ch) && v === undefined) { if (i + 1 >= args.length) return bad(`passwd\u00a0: l'option '--${k}' requiert un argument\n`); v = args[++i]; }
+        fl[ch] = v === undefined ? true : v; if (ch === 'h') { ctx.out(U); return 0; } continue;
+      }
+      if (/^-./.test(x)) {
+        for (let j = 1; j < x.length; j++) {
+          const ch = x[j];
+          if (!'adehiklnqrRPSuwxs'.includes(ch)) return bad(`passwd\u00a0: option invalide -- '${ch}'\n`);
+          if (ARG.includes(ch)) { let v = x.slice(j + 1); if (!v) { if (i + 1 >= args.length) return bad(`passwd\u00a0: l'option requiert un argument -- '${ch}'\n`); v = args[++i]; } fl[ch] = v; break; }
+          fl[ch] = true; if (ch === 'h') { ctx.out(U); return 0; }
+        }
+        continue;
+      }
+      ops.push(x);
     }
-    if (ctx.argv.includes('-S')) { const d = new Date(sh.pwDate || sh.t0 - 40 * 864e5); ctx.out(`${USER} P ${fmtDate('%Y-%m-%d', d)} 0 99999 7 -1\n`); return 0; }
-    if (ctx.argv.slice(1).some(x => !x.startsWith('-') && x !== USER)) { ctx.err('passwd: Vous ne pouvez pas afficher ou modifier les informations du mot de passe pour ce compte.\n'); return 1; }
+    for (const ch of 'inwx') if (fl[ch] !== undefined && !/^-?\d+$/.test(fl[ch])) { ctx.err(`passwd\u00a0: argument numérique non valable '${fl[ch]}'\n`); ctx.err(U); return 3; }
+    if (fl.r !== undefined && fl.r !== 'files') { ctx.err(`passwd\u00a0: le dépot ${fl.r} n'est pas pris en charge\n \n`); return 3; }
+    const anyflag = ['d', 'e', 'i', 'l', 'n', 'u', 'w', 'x'].some(c => fl[c] !== undefined);
+    const name = ops[0] || USER;
+    if (ops.length > 1) return bad('');
+    if (fl.a) { if (anyflag || !fl.S || ops.length) return bad(''); ctx.err('passwd\u00a0: Permission refusée.\n'); return 1; }
+    if (anyflag && !ops.length) return bad('');
+    if ((fl.S && fl.k) || (anyflag && (fl.S || fl.k))) return bad('');
+    if (anyflag) { ctx.err('passwd\u00a0: Permission refusée.\n'); return 1; }
+    let users = Object.keys(UIDS); try { users = sh.stat('/etc/passwd').d.split('\n').map(l => l.split(':')[0]).filter(Boolean); } catch (e) { }
+    if (!users.includes(name)) { ctx.err(`passwd\u00a0: l'utilisateur '${name}' n'existe pas\n`); return 1; }
+    if (name !== USER) { ctx.err(`passwd\u00a0: Vous ne devriez pas voir ou modifier l'information du mot de passe pour ${name}.\n`); return 1; }
+    if (fl.S) { const d = new Date(sh.pwDate || sh.t0 - 40 * 864e5); ctx.out(`${USER} P ${fmtDate('%Y-%m-%d', d)} 0 99999 7 -1\n`); return 0; }
     ctx.out(`Changement du mot de passe pour ${USER}.\n`);
     const ask = async (q) => { ctx.out(q); sh.noEcho = true; try { return await sh.waitInput(); } finally { sh.noEcho = false; ctx.out('\n'); } };
-    const fail = (m) => { ctx.err((m ? m + '\n' : '') + "passwd : Erreur de manipulation du jeton d'authentification\npasswd : mot de passe inchangé\n"); return 10; };
-    const cur = await ask('Mot de passe actuel : '); if (cur === null) return fail('');
-    if (sh.pw && cur !== sh.pw) { ctx.err("passwd : Erreur d'authentification\npasswd : mot de passe inchangé\n"); return 10; }
-    const n1 = await ask('Nouveau mot de passe : '); if (n1 === null || n1 === '') return fail("Aucun mot de passe n'a été fourni.");
-    const n2 = await ask('Retapez le nouveau mot de passe : '); if (n2 === null) return fail('');
+    const fail = (m) => { ctx.err((m ? m + '\n' : '') + "Mot de passe\u00a0: Erreur de manipulation du jeton d'authentification\npasswd\u00a0: mot de passe inchangé\n"); return 10; };
+    const cur = await ask('Mot de passe actuel\u00a0: '); if (cur === null) return fail('');
+    if (sh.pw && cur !== sh.pw) { ctx.err("Mot de passe\u00a0: Erreur de manipulation du jeton d'authentification\npasswd\u00a0: mot de passe inchangé\n"); return 10; }
+    const n1 = await ask('Nouveau mot de passe\u00a0: '); if (n1 === null || n1 === '') return fail("Aucun mot de passe n'a été fourni.");
+    const n2 = await ask('Retapez le nouveau mot de passe\u00a0: '); if (n2 === null) return fail('');
     if (n1 !== n2) return fail('Les mots de passe ne correspondent pas.');
     sh.pw = n1; sh.pwDate = Date.now();
-    ctx.out('passwd : mot de passe mis à jour avec succès\n'); return 0;
+    ctx.out('passwd\u00a0: mot de passe mis à jour avec succès\n'); return 0;
   },
   async env(ctx, sh) {
     const args = ctx.argv.slice(1), T = "\nSaisissez «\u00a0env --help\u00a0» pour plus d'informations.\n"; let i = 0, clear = false, nul = false; const unset = [], set = [];
@@ -4219,6 +4250,7 @@ function testCmd(ctx, sh) {
   };
   return ev(a) ? 0 : 1;
 }
+const PASSWD_USAGE = "Utilisation\u00a0: passwd [options] [LOGIN]\n\nOptions\u00a0:\n -a, --all                       reporter les statuts du mot de passe sur tous les comptes\n -d, --delete                   effacer le mot de passe pour le compte mentionné\n -e, --expire                   forcer l'expiration du mot de passe pour le compte mentionné\n  -h, --help                   afficher ce message d'aide et quitter\n -k, --keep-tokens               changer le mot de passe seulement s'il a expiré\n -i, --inactive INACTIVE         définir le mot de passe inactif après son expiration\n                                 à INACTIVE\n -, --lock                      verrouiller le mot de passe du compte mentionné\n -n, --mindays MIN_DAYS          définir le nombre minimal de jours avant de changer le mot de passe\n                                  à MIN_DAYS\n  -q, --quiet                    mode silencieux\n -r, --repository REPOSITORY      changer le mot de passe dans le dépot REPOSITORY\n -R, --root CHROOT_DIR          répertoire dans lequel faire un chroot\n  -P, --prefix PREFIX_DIR       préfixe de répertoire\n -S, --status                  reporter le statut du mot de passe sur le compte mentionné\n -u, --unlock                   déverrouiller le mot de passe du compte mentionné\n -w, --warndays WARN_DAYS        définir les jours d'avertissement d'expiration à WARN_DAYS\n -x, --maxdays MAX_DAYS           définir le nombre maximal de jours avant de changer le mot de passe\n                                      à MAX_DAYS\n  -s, --stdin                   lire le nouveau jeton depuis stdin\n\n";
 const DF_BASE = [
   { dev: 'udev', type: 'devtmpfs', path: '/dev', kb: [983552, 0, 983552], ino: [245888, 412, 245476] },
   { dev: 'tmpfs', type: 'tmpfs', path: '/run', kb: [201468, 600, 200868], ino: [251834, 760, 251074] },
