@@ -1069,7 +1069,7 @@ class Shell {
         cmd.sub = this.parse(body.concat([{ op: ';', nl: true }]), true); k = j; continue;
       }
       if (t.op === ')') throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0)\u00a0»');
-      if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.op === 'dup' ? '>&' : t.op} »`);
+      if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.nl ? 'newline' : t.op === 'dup' ? '>&' : t.op} »`);
       if (['>', '>>', '<', '&>', '&>>'].includes(t.op)) { pending = Object.assign({}, t); continue; }
       if (t.op === 'dup' || t.op === '<<') { cmd.redirs.push(t); continue; }
       if (t.op === ';;') throw new Error('erreur de syntaxe près du symbole inattendu « ;; »');
@@ -1258,7 +1258,7 @@ class Shell {
       await this.runPipe(pipe, silent);
       job.end = Date.now();
     }
-    this.jobs.push(job);
+    this.jobs.push(job); this.jobTouch(job);
     io.err(`[${id}] ${pid}\n`);
     this.status = 0;
   }
@@ -1267,7 +1267,10 @@ class Shell {
     return pipe.map(c => c.words.map(w).concat(c.redirs.map(r => (r.op === 'dup' ? (r.fd === '1' ? '' : r.fd) + '>&' + r.to : (r.fd && r.fd !== '1' ? r.fd : '') + r.op + (r.target ? w(r.target) : '')))).join(' ')).join(' | ');
   }
   updJobs() { const now = Date.now(); for (const j of this.jobs) if (j.state === 'En cours d\'exécution' && now >= j.end) j.state = 'Fini'; }
-  jobMark(j) { const i = this.jobs.indexOf(j), n = this.jobs.length; return i === n - 1 ? '+' : i === n - 2 ? '-' : ' '; }
+  // tâche courante (+) et précédente (-) : les tâches stoppées passent devant, puis la plus récente
+  jobOrder() { return this.jobs.filter(j => j.state !== 'Fini' || !j.told).slice().sort((a, b) => ((b.state || '').startsWith('Stopp') - (a.state || '').startsWith('Stopp')) || ((b.seq || 0) - (a.seq || 0)) || (b.id - a.id)); }
+  jobMark(j) { const o = this.jobOrder(); return o[0] === j ? '+' : o[1] === j ? '-' : ' '; }
+  jobTouch(j) { this.jobSeq = (this.jobSeq || 0) + 1; j.seq = this.jobSeq; }
   // notifications de fin de tâche, affichées avant l'invite comme bash (une tâche tuée par kill est signalée après la commande suivante)
   reapJobs(out) {
     this.updJobs();
@@ -1357,7 +1360,7 @@ class Shell {
     } catch (e) {
       if (e instanceof Interrupt) {
         if (e.kind === 'INT') { io.err('^C\n'); this.status = 130; throw e; }
-        if (e.kind === 'TSTP') { const id = this.jobs.reduce((m, j) => Math.max(m, j.id), 0) + 1; const j = { id, pid: this.nextPid++, cmd: argv.join(' '), state: 'Stoppé', remain: ctx.remain || 0, sleep: argv[0] === 'sleep' }; this.jobs.push(j); io.err(`^Z\n[${id}]+  Stoppé                 ${j.cmd}\n`); this.status = 148; throw e; }
+        if (e.kind === 'TSTP') { const id = this.jobs.reduce((m, j) => Math.max(m, j.id), 0) + 1; const j = { id, pid: this.nextPid++, cmd: argv.join(' '), state: 'Stoppé', remain: ctx.remain || 0, sleep: argv[0] === 'sleep' }; this.jobs.push(j); this.jobTouch(j); io.err(`^Z\n[${id}]+  Stoppé                 ${j.cmd}\n`); this.status = 148; throw e; }
       }
       if (e instanceof ExitShell) throw e;
       if (e instanceof FsErr) { ctx.err(`${argv[0]}: ${e.message}\n`); this.status = 1; }
@@ -1851,8 +1854,15 @@ const BUILTIN = {
     let list = sh.jobs, st = 0;
     if (r.a.length) { list = []; for (const x of r.a) { const j = jobRef(sh, x); if (!j) { ctx.err(`${sh.pfx()}: jobs: ${x} : tâche inexistante\n`); st = 1; } else list.push(j); } }
     if (r.o.r) list = list.filter(j => !j.state.startsWith('Stopp')); if (r.o.s) list = list.filter(j => j.state.startsWith('Stopp'));
-    if (!r.a.length && !r.o.p && !r.o.r && !r.o.s) for (const nt of notes) ctx.out(`[${nt.id}]${nt.mark}${r.o.l ? ' ' + nt.pid + ' ' : '  '}${padJob(nt.lab)}${nt.cmd}\n`);
-    list.forEach(j => { const mark = sh.jobMark(j); if (r.o.p) ctx.out(j.pid + '\n'); else ctx.out(`[${j.id}]${mark}${r.o.l ? ' ' + j.pid + ' ' : '  '}${padJob(j.state)}${j.cmd}${j.state.startsWith('En') ? ' &' : ''}\n`); if (j.state === 'Fini') j.told = true; });
+    const rows = list.map(j => ({ id: j.id, j }));
+    if (!r.a.length && !r.o.p && !r.o.r && !r.o.s) for (const nt of notes) if (!nt.keep) rows.push({ id: nt.id, nt });
+    rows.sort((a, b) => a.id - b.id);
+    const pidc = p => r.o.l ? ' ' + String(p).padStart(5) + ' ' : '  ';
+    for (const { j, nt } of rows) {
+      if (nt) { ctx.out(`[${nt.id}]${nt.mark}${pidc(nt.pid)}${padJob(nt.lab)}${nt.cmd}\n`); continue; }
+      const mark = sh.jobMark(j); if (r.o.p) ctx.out(j.pid + '\n'); else ctx.out(`[${j.id}]${mark}${pidc(j.pid)}${padJob(j.state)}${j.cmd}${j.state.startsWith('En') ? ' &' : ''}\n`);
+    }
+    list.forEach(j => { if (j.state === 'Fini') j.told = true; });
     sh.jobs = sh.jobs.filter(j => j.state !== 'Fini' || !j.told);
     return st;
   },
@@ -1860,14 +1870,18 @@ const BUILTIN = {
     const r = bOpts(ctx, sh, ''); if (!r) return 2;
     const j = jobRef(sh, r.a[0]); if (!j) { ctx.err(`${sh.pfx()}: bg: ${r.a[0] || 'courant'} : tâche inexistante\n`); return 1; }
     if (!j.state.startsWith('Stopp')) { ctx.err(`${sh.pfx()}: bg: la tâche ${j.id} est déjà en arrière plan\n`); return 0; }
+    const mk = sh.jobMark(j);
     j.state = 'En cours d\'exécution'; j.end = Date.now() + (j.remain || 0);
-    ctx.out(`[${j.id}]+ ${j.cmd} &\n`); return 0;
+    ctx.out(`[${j.id}]${mk} ${j.cmd} &\n`);
+    if (j.pendSig) { const lab = { 1: 'Fin de la connexion (raccroché)', 2: 'Interrompu', 3: 'Quitter', 15: 'Complété' }[j.pendSig] || 'Complété'; sh.jobs = sh.jobs.filter(x => x !== j); (sh.jobNotes = sh.jobNotes || []).push({ id: j.id, pid: j.pid, mark: mk, lab, cmd: j.cmd, fresh: true, msg: `[${j.id}]${mk}  ${padJob(lab)}${j.cmd}\n` }); }
+    return 0;
   },
   async fg(ctx, sh) {
     const r = bOpts(ctx, sh, ''); if (!r) return 2;
     const j = jobRef(sh, r.a[0]); if (!j) { ctx.err(`${sh.pfx()}: fg: ${r.a[0] || 'courant'} : tâche inexistante\n`); return 1; }
     ctx.out(j.cmd + '\n');
     sh.jobs = sh.jobs.filter(x => x !== j);
+    if (j.pendSig) { sh.jobNotes = (sh.jobNotes || []).filter(n => n.id !== j.id); if (j.pendSig !== 2) ctx.err(({ 1: 'Fin de la connexion (raccroché)', 3: 'Quitter' }[j.pendSig] || 'Complété') + '\n'); return 128 + j.pendSig; }
     const remain = j.state.startsWith('Stopp') ? (j.remain || 0) : Math.max(0, j.end - Date.now());
     if (j.sleep) {
       const t0 = Date.now();
@@ -1901,7 +1915,9 @@ const BUILTIN = {
       }
       if (sig === 0 || sig === 17 || sig === 23 || sig === 28) continue;
       if (sig === 18) { if (j.state.startsWith('Stopp')) { j.state = 'En cours d\'exécution'; j.end = Date.now() + (j.remain || 0); } continue; }
-      if ([19, 20, 21, 22].includes(sig)) { if (!j.state.startsWith('Stopp')) { j.remain = Math.max(0, j.end - Date.now()); j.state = 'Stoppé'; } continue; }
+      if ([19, 20, 21, 22].includes(sig)) { if (!j.state.startsWith('Stopp')) { j.remain = Math.max(0, j.end - Date.now()); j.state = 'Stoppé'; sh.jobTouch(j); } continue; }
+      // bash envoie aussi SIGCONT à une tâche stoppée : elle s'affiche « Stoppé » puis se termine aussitôt
+      if (j.state.startsWith('Stopp') && sig !== 9) { const mk0 = sh.jobMark(j); ctx.out(`\n[${j.id}]${mk0}  ${padJob('Stoppé')}${j.cmd}\n`); }
       const mk = sh.jobMark(j); sh.jobs = sh.jobs.filter(x => x !== j);
       const lab = { 1: 'Fin de la connexion (raccroché)', 2: 'Interrompu', 3: 'Quitter', 9: 'Processus arrêté', 15: 'Complété', 6: 'Abandon', 14: 'Minuterie d\'alerte', 10: 'Signal 1 défini par l\'usager', 12: 'Signal 2 défini par l\'usager' }[sig] || 'Complété';
       (sh.jobNotes = sh.jobNotes || []).push({ id: j.id, pid: j.pid, mark: mk, lab, cmd: j.cmd, fresh: true, msg: `[${j.id}]${mk}  ${padJob(lab)}${j.cmd}\n` });
@@ -1941,8 +1957,8 @@ const BUILTIN = {
 BUILTIN['.'] = BUILTIN.source;
 function jobRef(sh, ref) {
   if (!sh.jobs.length) return null;
-  if (!ref || ref === '%' || ref === '%+' || ref === '%%') return sh.jobs[sh.jobs.length - 1];
-  if (ref === '%-') return sh.jobs[sh.jobs.length - 2];
+  if (!ref || ref === '%' || ref === '%+' || ref === '%%') return sh.jobOrder()[0] || null;
+  if (ref === '%-') return sh.jobOrder()[1] || null;
   const id = parseInt(ref.replace('%', ''));
   return sh.jobs.find(j => j.id === id) || null;
 }
@@ -3467,7 +3483,7 @@ const CMDS = {
       if (x === '--') { ops.push(...args.slice(i + 1)); break; }
       if (x.startsWith('--')) {
         const [k0, v0] = x.slice(2).split(/=(.*)/s); const c = Object.keys(LONG).filter(k => k.startsWith(k0)); const k = c.includes(k0) ? k0 : c.length === 1 ? c[0] : null;
-        if (!k) return bad(c.length > 1 ? `passwd\u00a0: option '${x}' ambiguë\n` : `passwd\u00a0: option non reconnue '${x}'\n`);
+        if (!k) return bad(c.length > 1 ? `passwd\u00a0: option '${x}' ambiguë\n` : `passwd\u00a0: option non reconnue '${x.split('=')[0]}'\n\n`);
         const ch = LONG[k]; let v = v0;
         if (ARG.includes(ch) && v === undefined) { if (i + 1 >= args.length) return bad(`passwd\u00a0: l'option '--${k}' requiert un argument\n`); v = args[++i]; }
         fl[ch] = v === undefined ? true : v; if (ch === 'h') { ctx.out(U); return 0; } continue;
