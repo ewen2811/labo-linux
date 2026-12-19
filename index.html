@@ -266,7 +266,7 @@ const ERR = {
 class FsErr extends Error { constructor(code) { super(ERR[code] || code); this.code = code; } }
 class OptErr extends Error { }
 /* quote() de gnulib : sans catalogue « gnulib », une locale UTF-8 affiche ‘…’ */
-const q8 = s => '\u2018' + s + '\u2019';
+const q8 = s => '\u2018' + String(s).replace(/[\\\x00-\x1f\x7f]/g, c => c === '\\' ? '\\\\' : ({ '\x07': '\\a', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\v': '\\v' })[c] || '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + '\u2019';
 class Interrupt extends Error { constructor(kind) { super(kind); this.kind = kind; } }
 class ExitShell extends Error { constructor(code, ret, msg) { super('exit'); this.status = code; this.ret = !!ret; this.msg = msg || ''; } }
 
