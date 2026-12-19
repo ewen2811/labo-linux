@@ -1010,6 +1010,7 @@ class Shell {
           while (src[i] === ' ') i++;
           let delim = '', quoted = false;
           while (i < src.length && !/[\s;|&<>]/.test(src[i])) { if (src[i] === "'" || src[i] === '"') { quoted = true; i++; continue; } if (src[i] === '\\') { quoted = true; i++; } delim += src[i++]; }
+          if (!delim && !quoted) { const nx = src[i]; throw new Error(`erreur de syntaxe près du symbole inattendu «\u00a0${nx === '\n' || nx === undefined ? 'newline' : nx}\u00a0»`); }
           const tok = { op: '<<', body: '' }; toks.push(tok); heredocs.push({ delim, strip, quoted, tok }); continue;
         }
         if (two === '<<<') { }
