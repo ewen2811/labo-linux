@@ -918,14 +918,15 @@ class Shell {
       if (c === "'") inSq = !inSq;
       if (c !== '!' || inSq || line[i - 1] === '\\') { out += c; continue; }
       const nx = line[i + 1];
-      if (nx === undefined || /[\s=(]/.test(nx) || nx === '"' || nx === '/' || line[i - 1] === '[') { out += c; continue; }
+      if (nx === '(' && !this.extglob) return { error: '-bash: !: event not found' };
+      if (nx === undefined || /[\s=]/.test(nx) || nx === '(' || nx === '"' || nx === '/' || line[i - 1] === '[') { out += c; continue; }
       let found = null, len = 1;
       if (nx === '!') { found = this.hist[this.hist.length - 1]; len = 2; }
       else if (/[0-9]/.test(nx)) { const m = line.slice(i + 1).match(/^\d+/); found = this.hist[parseInt(m[0]) - 1]; len = 1 + m[0].length; }
       else if (nx === '-') { const m = line.slice(i + 2).match(/^\d+/); if (m) { found = this.hist[this.hist.length - parseInt(m[0])]; len = 2 + m[0].length; } }
       else if (nx === '?') { const m = line.slice(i + 2).match(/^[^?\n]*/); const s = m[0]; len = 2 + s.length + (line[i + 2 + s.length] === '?' ? 1 : 0); for (let k = this.hist.length - 1; k >= 0; k--) if (this.hist[k].includes(s)) { found = this.hist[k]; break; } }
       else { const m = line.slice(i + 1).match(/^[^\s;|&<>]+/); const s = m[0]; len = 1 + s.length; for (let k = this.hist.length - 1; k >= 0; k--) if (this.hist[k].startsWith(s)) { found = this.hist[k]; break; } }
-      if (found == null) { return { error: `-bash: ${line.slice(i, i + len)} : événement introuvable` }; }
+      if (found == null) { return { error: `-bash: ${line.slice(i, i + len)}: event not found` }; }
       out += found; i += len - 1; changed = true;
     }
     return { line: out, changed };
@@ -975,12 +976,23 @@ class Shell {
         i = j + 1; continue;
       }
       if ('@!+*?'.includes(c) && src[i + 1] === '(') {
+        if (!this.extglob) throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0(\u00a0»');
         let depth = 0, j = i + 1;
         for (; j < src.length; j++) { if (src[j] === '(') depth++; else if (src[j] === ')') { depth--; if (!depth) break; } }
         if (j >= src.length) return { more: true };
         for (const ch of src.slice(i, j + 1)) lit(ch, false); i = j + 1; continue;
       }
       if (c === '$' || c === '`') { const r = this.lexDollar(src, i, false); if (r.more) return { more: true }; if (r.atom) { add(r.atom); i = r.next; continue; } }
+      // parenthèses : sous-shell en début de commande, sinon erreur de syntaxe (comme bash)
+      if (c === '(' || c === ')') {
+        const prev = toks[toks.length - 1];
+        if (c === '(' && !word && (!prev || (prev.op && ['(', ';', '&', '&&', '||', '|'].includes(prev.op)))) {
+          if (src[i + 1] === '(') { const e = src.indexOf('))', i + 2); if (e < 0) return { more: true }; toks.push({ w: [...'let'].map(ch => ({ c: ch, q: false })) }); toks.push({ w: [...src.slice(i + 2, e)].map(ch => ({ c: ch, q: true })) }); i = e + 2; continue; }
+          toks.push({ op: '(' }); i++; continue;
+        }
+        if (c === ')') { push(); toks.push({ op: ')' }); i++; continue; }
+        throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0(\u00a0»');
+      }
       // opérateurs
       const two = src.slice(i, i + 2), three = src.slice(i, i + 3), four = src.slice(i, i + 4);
       if (c === '>' || c === '<' || c === '|' || c === '&' || c === ';') {
@@ -1016,6 +1028,7 @@ class Shell {
     if (heredocs.length) return { more: true };
     const real = toks.filter(t => !t.nl); const lastOp = real.length && real[real.length - 1].op;
     if (lastOp === '|' || lastOp === '&&' || lastOp === '||') return { more: true };
+    { let d = 0; for (const t of toks) { if (t.op === '(') d++; else if (t.op === ')') d--; } if (d > 0) return { more: true }; }
     return { toks };
   }
   lexDollar(src, i, inDq) {
@@ -1040,18 +1053,27 @@ class Shell {
   }
 
   /* ---------- analyse syntaxique : liste de pipelines */
-  parse(toks) {
+  parse(toks, inner) {
     const list = []; let pipe = [], cmd = { words: [], redirs: [] }; let pending = null;
-    const endCmd = () => { if (cmd.words.length || cmd.redirs.length) pipe.push(cmd); cmd = { words: [], redirs: [] }; };
+    const endCmd = () => { if (cmd.words.length || cmd.redirs.length || cmd.sub) pipe.push(cmd); cmd = { words: [], redirs: [] }; };
     const endPipe = (sep, nl) => { endCmd(); if (pipe.length) list.push({ pipe, sep, bg: sep === '&' }); else if (sep !== null && !nl) throw new Error(`erreur de syntaxe près du symbole inattendu « ${sep} »`); pipe = []; };
     for (let k = 0; k < toks.length; k++) {
       const t = toks[k];
-      if (t.w) { if (pending) { pending.target = t.w; cmd.redirs.push(pending); pending = null; } else cmd.words.push(t.w); continue; }
+      if (t.w) { if (pending) { pending.target = t.w; cmd.redirs.push(pending); pending = null; } else { if (cmd.sub) throw new Error(`erreur de syntaxe près du symbole inattendu «\u00a0${t.w.map(a => a.c !== undefined ? a.c : '$').join('')}\u00a0»`); cmd.words.push(t.w); } continue; }
+      if (t.op === '(' && !pending) {
+        let depth = 1, j = k + 1;
+        for (; j < toks.length; j++) { if (toks[j].op === '(') depth++; else if (toks[j].op === ')' && !--depth) break; }
+        if (j >= toks.length) throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0newline\u00a0»');
+        const body = toks.slice(k + 1, j); while (body.length && body[0].op === ';' && body[0].nl) body.shift();
+        if (!body.some(x => x.w)) throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0)\u00a0»');
+        cmd.sub = this.parse(body.concat([{ op: ';', nl: true }]), true); k = j; continue;
+      }
+      if (t.op === ')') throw new Error('erreur de syntaxe près du symbole inattendu «\u00a0)\u00a0»');
       if (pending) throw new Error(`erreur de syntaxe près du symbole inattendu « ${t.op === 'dup' ? '>&' : t.op} »`);
       if (['>', '>>', '<', '&>', '&>>'].includes(t.op)) { pending = Object.assign({}, t); continue; }
       if (t.op === 'dup' || t.op === '<<') { cmd.redirs.push(t); continue; }
       if (t.op === ';;') throw new Error('erreur de syntaxe près du symbole inattendu « ;; »');
-      if (t.op === '|') { if (!cmd.words.length) throw new Error('erreur de syntaxe près du symbole inattendu « | »'); endCmd(); continue; }
+      if (t.op === '|') { if (!cmd.words.length && !cmd.sub) throw new Error('erreur de syntaxe près du symbole inattendu « | »'); endCmd(); continue; }
       endPipe(t.op, t.nl);
     }
     if (pending) throw new Error('erreur de syntaxe près du symbole inattendu « newline »');
@@ -1194,7 +1216,9 @@ class Shell {
     if (r.more) { io.err(`${this.pfx()}: fin de fichier inattendue\n`); this.status = 2; return; }
     let list;
     try { list = this.parse(r.toks); } catch (e) { io.err(`${this.pfx()}: ${e.message}\n`); if (this.src && this.src.length) io.err(`${this.pfx()}: \`${src.trim()}'\n`); this.status = 2; return; }
-    let skip = false;
+    await this.execList(list, io);
+  }
+  async execList(list, io) {
     for (let k = 0; k < list.length; k++) {
       const item = list[k], prev = k > 0 ? list[k - 1].sep : null;
       if (prev === '&&' && this.status !== 0) continue;
@@ -1202,6 +1226,24 @@ class Shell {
       if (item.bg) { await this.background(item.pipe, io); continue; }
       await this.runPipe(item.pipe, io);
     }
+  }
+  // ( liste ) : sous-shell, les changements (cd, variables, alias) ne remontent pas
+  async runSub(cmd, io) {
+    const save = { vars: this.vars, aliases: this.aliases, cwd: this.cwd, oldpwd: this.oldpwd, extglob: this.extglob };
+    this.vars = Object.fromEntries(Object.entries(this.vars).map(([k, o]) => [k, Object.assign({}, o)])); this.aliases = Object.assign({}, this.aliases);
+    let out = io.out, err = io.err;
+    for (const r of cmd.redirs) {
+      if (r.op === 'dup') { if (r.fd === '2' && r.to === '1') err = out; continue; }
+      if (!r.target) continue;
+      const t = (await this.expandWord(r.target))[0];
+      try {
+        if (t === '/dev/null') { if (r.op === '>' || r.op === '>>') out = () => { }; if (r.fd === '2') err = () => { }; if (r.op === '&>') out = err = () => { }; continue; }
+        if (r.op === '>' || r.op === '>>' || r.op === '&>') { this.writeFile(t, '', r.op === '>>'); const w = s => this.writeFile(t, s, true); if (r.fd === '2') err = w; else { out = w; if (r.op === '&>') err = w; } }
+      } catch (e) { io.err(`${this.pfx()}: ${t}: ${e.message}\n`); this.status = 1; return; }
+    }
+    try { await this.execList(cmd.sub, Object.assign({}, io, { out, err })); }
+    catch (e) { if (e instanceof ExitShell) this.status = e.status; else throw e; }
+    finally { Object.assign(this, save); }
   }
   async background(pipe, io) {
     const pid = this.nextPid++; const id = (this.jobs.reduce((m, j) => Math.max(m, j.id), 0)) + 1;
@@ -1246,6 +1288,7 @@ class Shell {
     }
   }
   async runSimple(cmd, io, piped) {
+    if (cmd.sub) return this.runSub(cmd, io);
     // affectations en tête
     const assigns = []; let wi = 0;
     for (; wi < cmd.words.length; wi++) {
@@ -4911,7 +4954,7 @@ C.push({ id: 'c6', t: "6. Les fichiers et l'arborescence", html: H`
 <tr><td><c>rmdir dossier</c></td><td>supprime un dossier <b>vide</b> seulement</td></tr>
 </tbody></table>
 <pre>$ mkdir projet/2026/janvier
-mkdir: impossible de créer le répertoire « projet/2026/janvier »: Aucun fichier ou dossier de ce nom
+mkdir: cannot create directory ‘projet/2026/janvier’: Aucun fichier ou dossier de ce nom
 $ mkdir -p projet/2026/janvier      # -p crée projet puis 2026 puis janvier</pre>
 
 <h3>Lister : ls et ses options</h3>
@@ -5362,16 +5405,16 @@ C.push({ id: 'c12', t: "12. Processus, redirections et tubes", html: H`
 <tr><td><c>ps -u nom</c> / <c>ps -t pts/0</c></td><td>ceux d'un utilisateur / d'un terminal</td></tr>
 <tr><td><t>ps -ef</t></td><td>la combinaison la plus utilisée</td></tr>
 </tbody></table>
-<pre>UID        PID  PPID  C STIME TTY      TIME     CMD
-stagiaire  812   811  0 19:55 pts/0    00:00:00 -bash
-stagiaire  901   812  0 20:10 pts/0    00:00:00 ps -f
-│          │     │      │     │        │        └ la commande
-│          │     │      │     │        └ temps processeur consommé
-│          │     │      │     └ terminal
-│          │     │      └ heure de démarrage
-│          │     └ PID du parent : ps a été lancé par bash (812)
-│          └ identifiant du processus
-└ propriétaire</pre>
+<pre>UID          PID    PPID  C STIME TTY          TIME CMD
+stagiai+    2154    2150  0 19:55 pts/0    00:00:00 -bash
+stagiai+    2341    2154  0 20:10 pts/0    00:00:00 ps -f
+│           │       │       │     │            │    └ la commande
+│           │       │       │     │            └ temps processeur consommé
+│           │       │       │     └ terminal
+│           │       │       └ heure de démarrage
+│           │       └ PID du parent : ps a été lancé par bash (2154)
+│           └ identifiant du processus
+└ propriétaire (coupé à 8 caractères : le + signale que le nom est plus long)</pre>
 
 <h3>kill : envoyer un signal</h3>
 <p><c>kill</c> ne « tue » pas forcément : il <b>envoie un signal</b> au processus. Par défaut le 15.</p>
@@ -5388,6 +5431,7 @@ $ kill -l            # la liste des signaux</pre>
 
 <h3>time : mesurer la durée</h3>
 <pre>$ time sleep 2
+
 real    0m2,003s    # durée réelle, chronomètre en main
 user    0m0,001s    # temps processeur passé dans le programme
 sys     0m0,002s    # temps processeur passé dans le noyau pour lui</pre>
@@ -5403,6 +5447,7 @@ sys     0m0,002s    # temps processeur passé dans le noyau pour lui</pre>
 <tr><td><c>kill %1</c></td><td>signal à la tâche n°1 (<c>%%</c> ou <c>%+</c> : la courante, <c>%-</c> : la précédente)</td></tr>
 </tbody></table>
 <div class="box lab">Scénario complet : <t>sleep 300</t>, puis Ctrl+Z, puis <t>bg</t>, puis <t>jobs -l</t>, puis <t>fg</t> et Ctrl+C.</div>
+<p>Quand une tâche d'arrière-plan se termine, bash ne vous coupe pas : il l'annonce juste <b>avant l'invite suivante</b>, par exemple <c>[1]+  Fini                    sleep 100</c>, ou <c>[1]-  Complété              sleep 300</c> après un <c>kill %1</c> (« Complété » est la traduction française de <i>Terminated</i> : la tâche a reçu le signal 15). Après un <c>kill</c>, le message n'apparaît donc souvent qu'au prochain [Entrée].</p>
 
 <h3>Les redirections</h3>
 <p>On a vu au chapitre 2 les trois canaux (0 entrée, 1 sortie, 2 erreurs). Une redirection <b>branche un canal sur un fichier</b> au lieu du clavier ou de l'écran.</p>
